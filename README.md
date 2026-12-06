@@ -225,7 +225,7 @@ con.sql("SELECT * FROM observation WHERE site_id = 'tmd:48455' AND var_id = 't2m
 ## 4. โครงสร้างไฟล์
 
 ```
-Consolidated_Weather/
+burana/
 ├── collector.py              # CLI: เก็บข้อมูลอัตโนมัติ / บันทึกฝน / สรุปคะแนน
 ├── weather_core.py           # ดึงพยากรณ์จาก Open-Meteo, TMD, Google และสรุปผล
 ├── weather_now.py            # ค่าตรวจวัดล่าสุด: กรมอุตุนิยมวิทยา, ThaiWater, Air4Thai
