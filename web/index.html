@@ -200,6 +200,7 @@
       <div class="v-controls">
         <div class="chips" id="v-vars" role="tablist" aria-label="ตัวแปร" data-en-aria-label="Variable"></div>
         <div class="chips" id="v-leads" role="tablist" aria-label="ช่วงเวลาล่วงหน้า" data-en-aria-label="Lead time"></div>
+        <div class="chips" id="v-thr" role="tablist" aria-label="เกณฑ์ปริมาณฝน" data-en-aria-label="Rain amount"></div>
       </div>
 
       <div class="v-summary" id="v-summary" role="status"></div>
@@ -383,7 +384,7 @@
           <tr><td><b>ให้คะแนนอะไร</b></td><td>ทุกโมเดล + ค่ากลางของทุกโมเดล + โอกาสฝน % (รวมความช้าที่ผลแต่ละโมเดลออก)</td><td>ทีละโมเดล</td></tr>
           <tr><td><b>ค่าที่วัดได้</b></td><td>สถานีอุตุฯ ทุกแห่งทั่วประเทศ (พยากรณ์ทุก 3 ชม.) และเครื่องวัดฝนหนาแน่นในเขตเมืองของ กทม. + 5 จังหวัดปริมณฑล (พยากรณ์ทุกชั่วโมง) · ผลทั่วประเทศให้ทุกจังหวัดมีน้ำหนักเท่ากัน</td>
               <td>สถานีอุตุฯ ทั่วประเทศ (รายวัน + ทุก 3 ชม.) · เครื่องวัดฝนทั่วประเทศ ~3,200 เครื่อง (รายวัน แยกเมือง/ชานเมือง/ชนบท) · เครื่องวัดฝนในเขตเมือง · จุดตรวจ (รวม HII 19–19 น.) · รายงานจากผู้ใช้</td></tr>
-          <tr><td><b>แสดงผลแบบ</b></td><td>“บอกว่าตก → ตกจริง x/10”, “ฝนตก → เตือนไว้ y/10”</td><td>CSI, POD, FAR, Bias, MAE</td></tr>
+          <tr><td><b>แสดงผลแบบ</b></td><td>“บอกว่าตก → ตกจริง x/10”, “ฝนตก → เตือนไว้ y/10”</td><td>CSI, ETS, POD, FAR, Bias, MAE</td></tr>
         </tbody></table>
         <table class="about-table" lang="en">
         <thead><tr><th></th><th>👤 For everyone (default)</th><th>🔬 WMO standard (research)</th></tr></thead>
@@ -394,7 +395,7 @@
           <tr><td><b>What is scored</b></td><td>Every model + the all-model median + rain chance % (including each model's delivery delay)</td><td>Each model separately</td></tr>
           <tr><td><b>Measurements</b></td><td>Every weather station nationwide (forecasts every 3 h) and the dense urban rain gauges of Bangkok + 5 neighbouring provinces (forecasts every hour) · the nationwide result weights every province equally</td>
               <td>Weather stations nationwide (daily + every 3 h) · ~3,200 rain gauges nationwide (daily, split urban/suburban/rural) · urban rain gauges · check points (incl. HII 19–19) · user reports</td></tr>
-          <tr><td><b>Shown as</b></td><td>“Said rain → it rained x/10”, “It rained → was warned y/10”</td><td>CSI, POD, FAR, Bias, MAE</td></tr>
+          <tr><td><b>Shown as</b></td><td>“Said rain → it rained x/10”, “It rained → was warned y/10”</td><td>CSI, ETS, POD, FAR, Bias, MAE</td></tr>
         </tbody></table></div>
       <p class="note"><span lang="th">“ฝนตก”: แบบผู้ใช้ = 1 มม. ขึ้นไปในช่วงนั้น · WMO = 0.2 มม. ขึ้นไปใน 3 ชม. หรือ 1 มม. ขึ้นไปต่อวัน ·
         เขตเมือง = มีคนอยู่อย่างน้อย 1,500 คน/ตร.กม. (GHS-POP 2020) · รายละเอียดดู “⏱️ นับเวลาล่วงหน้าอย่างไร” ในส่วน ⑤ และหน้า</span><span lang="en">“Rain”: for everyone = 1 mm or more in the period · WMO = 0.2 mm or more in 3 h, or 1 mm or more per day ·
@@ -408,14 +409,14 @@
       <ul class="about-list" lang="th">
         <li><b>บอกว่าตก → ตกจริง x/10</b> — ถ้าเว็บหรือโมเดลบอกว่าฝนจะตก ตกจริงกี่ครั้งใน 10 ครั้ง</li>
         <li><b>ฝนตก → เตือนไว้ y/10</b> — ถ้าฝนตกจริง ได้เตือนไว้ก่อนกี่ครั้งใน 10 ครั้ง (เท่ากับ POD)</li>
-        <li><b>CSI</b> — ทายว่าตกแล้วตกจริง ÷ (ตกจริงหรือทายว่าตก) ยิ่งสูงยิ่งดี ใช้จัดอันดับ · <b>FAR</b> — ทายว่าตกแต่ไม่ตกกี่ %</li>
+        <li><b>CSI</b> — ทายว่าตกแล้วตกจริง ÷ (ตกจริงหรือทายว่าตก) ยิ่งสูงยิ่งดี ใช้จัดอันดับ · <b>ETS</b> — เหมือน CSI แต่หักส่วนที่ถูกโดยบังเอิญออก (0 = ไม่ดีกว่าเดาสุ่ม) · <b>FAR</b> — ทายว่าตกแต่ไม่ตกกี่ %</li>
         <li><b>Bias</b> — มากกว่า 1 = ทายว่าตกบ่อยเกินไป, น้อยกว่า 1 = ทายน้อยเกินไป · <b>MAE</b> — คลาดเฉลี่ย (มม. หรือ °C)</li>
         <li><b>n</b> — จำนวนครั้งที่ใช้คิด ควรมีอย่างน้อย 30 ครั้ง และมีฝนตกจริงหลายครั้ง ผลจึงจะนิ่ง</li>
       </ul>
       <ul class="about-list" lang="en">
         <li><b>Said rain → it rained x/10</b> — when the site or a model said rain, how many times out of 10 it really rained</li>
         <li><b>It rained → was warned y/10</b> — when it really rained, how many times out of 10 it was forecast (same as POD)</li>
-        <li><b>CSI</b> — correct rain calls ÷ (rained or forecast rain), higher is better, used for ranking · <b>FAR</b> — % of rain calls with no rain</li>
+        <li><b>CSI</b> — correct rain calls ÷ (rained or forecast rain), higher is better, used for ranking · <b>ETS</b> — like CSI, minus the hits expected by chance (0 = no better than guessing) · <b>FAR</b> — % of rain calls with no rain</li>
         <li><b>Bias</b> — above 1 = rain forecast too often, below 1 = too rarely · <b>MAE</b> — average error (mm or °C)</li>
         <li><b>n</b> — number of cases; you need at least 30, with several real rain events, before results settle</li>
       </ul>

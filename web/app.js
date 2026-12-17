@@ -755,10 +755,16 @@ function leadText(l) {
 }
 function habit(r) {
   if (r.bias == null) return el("span", { class: "habit" }, "–");
-  if (r.bias > 1.25) return el("span", { class: "habit" }, T("↑ ทายว่าฝนตกบ่อยเกิน", "↑ forecasts rain too often"));
-  if (r.bias < 0.8) return el("span", { class: "habit" }, T("↓ ทายว่าฝนตกน้อยเกิน", "↓ forecasts rain too rarely"));
+  const x = fmt(r.bias, r.bias < 1 ? 2 : 1);
+  if (r.bias > 1.25) return el("span", { class: r.bias >= 1.5 ? "habit warn" : "habit" }, T(`${r.bias >= 1.5 ? "⚠️" : "↑"} ทายว่าฝนตกบ่อยเป็น ${x} เท่าของจริง`, `${r.bias >= 1.5 ? "⚠️" : "↑"} forecasts rain ${x}× as often as it falls`));
+  if (r.bias < 0.8) return el("span", { class: "habit" }, T(`↓ ทายว่าฝนตกแค่ ${x} เท่าของจริง`, `↓ forecasts rain only ${x}× as often as it falls`));
   return el("span", { class: "habit ok" }, T("✓ พอดี", "✓ balanced"));
 }
+// โมเดลที่มีค่าจริงทุก 6 ชม. (ค่ารายชั่วโมงที่เหลือเป็นการประมาณ) จึงพลาดจุดร้อนสุด/เย็นสุดของวัน
+const SIX_HOURLY = ["ECMWF AIFS", "NOAA AIGFS", "JMA GSM"];
+const sixMark = (m) => (SIX_HOURLY.includes(m) ? " †" : "");
+const sixNote = () => T("† ECMWF AIFS, NOAA AIGFS และ JMA GSM ให้ค่าทุก 6 ชม. จึงอาจไม่ตรงเวลาที่ร้อนสุดหรือเย็นสุดของวัน ค่าสูงสุดมักต่ำไปและค่าต่ำสุดมักสูงไป อันดับของสามตัวนี้จึงเทียบกับโมเดลอื่นตรง ๆ ไม่ได้",
+  "† ECMWF AIFS, NOAA AIGFS and JMA GSM give values every 6 h, so they can miss the hottest or coolest time of day: their maximum tends to be too low and their minimum too high. Their rank here is not directly comparable with the other models");
 function tempHabit(r) {
   if (r.bias == null) return "–";
   if (Math.abs(r.bias) < 0.3) return T("✓ ใกล้เคียง", "✓ close");
@@ -908,8 +914,16 @@ function renderVerify() {
   $("v-sub").textContent = T(`${V.days} วันล่าสุด · เริ่มเก็บ ${V.since || "วันนี้"} · อัปเดต ${timeAgo(V.updated)}`,
     `Last ${V.days} days · collecting since ${V.since || "today"} · updated ${timeAgo(V.updated)}`);
 
-  const rows = (pick.tables || {})[lead] || [];
   const rain = pick.variable === "rain";
+  // เกณฑ์ฝนรายวัน: ฝนตก (ค่าเริ่มต้น) / ปานกลางขึ้นไป / หนัก
+  const thrT = pick.thr_tables || {}, thrKeys = Object.keys(thrT).sort((a, b) => a - b);
+  const vThr = thrKeys.includes(state.vThr) ? state.vThr : "";
+  $("v-thr").replaceChildren(...(thrKeys.length ? ["", ...thrKeys].map((k) =>
+    el("button", { class: "chip", role: "tab", type: "button", "aria-selected": String(k === vThr),
+      onclick: () => { state.vThr = k; renderVerify(); } },
+      { "": T("ฝนตก ≥ 1 มม.", "Any rain ≥ 1 mm"), 10: T("≥ 10 มม.", "≥ 10 mm"), 35: T("ฝนหนัก ≥ 35 มม.", "Heavy ≥ 35 mm") }[k] || `≥ ${k} ${MM}`)) : []));
+  const six = ["tmax", "tmin"].includes(pick.variable);
+  const rows = (vThr ? thrT[vThr] : pick.tables || {})[lead] || [];
   if (!rows.length) {
     $("v-summary").replaceChildren(el("p", {}, `${T("⏳ กำลังเก็บข้อมูล", "⏳ Collecting data")} — ${src.wait}`));
     ["v-table", "v-table-full", "v-ens"].forEach((id) => $(id).replaceChildren());
@@ -917,11 +931,14 @@ function renderVerify() {
   } else {
     // สรุปเป็นประโยคธรรมดา
     const best = rows[0], worst = rows[rows.length - 1];
-    const few = best.n < 30 ? T(" (ข้อมูลยังน้อย ผลอาจเปลี่ยน)", " (few cases so far, results may change)") : "";
-    const sum = rain
+    const few = best.n < 30 || (vThr && best.n_rain < 30) ? T(" (ข้อมูลยังน้อย ผลอาจเปลี่ยน)", " (few cases so far, results may change)") : "";
+    const sum = vThr && !best.csi ? [best.n_rain ? T(`ฝนถึงเกณฑ์นี้ ${num(best.n_rain)} ครั้ง แต่ไม่มีโมเดลไหนทายถูกเลย`, `Rain reached this amount ${num(best.n_rain)} times, but no model caught it`)
+      : T("30 วันล่าสุดยังไม่มีวันที่ฝนถึงเกณฑ์นี้", "No day reached this amount in the last 30 days")] : rain
       ? [el("b", {}, leadText(lead)), `: `, el("b", {}, best.model), T(` จับฝนได้ดีที่สุด — CSI ${fmt(best.csi, 0)} จาก 100 · `, ` catches rain best — CSI ${fmt(best.csi, 0)} of 100 · `),
          T(`ทายถูกรวม ${fmt(best.acc, 0)}% จาก ${num(best.n)} ครั้ง`, `accuracy ${fmt(best.acc, 0)}% over ${num(best.n)} cases`), few,
-         rows.length > 1 ? T(` · ต่ำสุด ${worst.model} (${fmt(worst.csi, 0)})`, ` · lowest ${worst.model} (${fmt(worst.csi, 0)})`) : ""]
+         rows.length > 1 ? T(` · ต่ำสุด ${worst.model} (${fmt(worst.csi, 0)})`, ` · lowest ${worst.model} (${fmt(worst.csi, 0)})`) : "",
+         vThr ? T(` · ฝนถึงเกณฑ์จริง ${num(best.n_rain)} ครั้ง`, ` · reached this amount ${num(best.n_rain)} times`) : "",
+         best.bias >= 1.5 ? T(` · ⚠️ แต่ทายว่าฝนตกบ่อยเป็น ${fmt(best.bias, 1)} เท่าของจริง`, ` · ⚠️ but it forecasts rain ${fmt(best.bias, 1)}× as often as it falls`) : ""]
       : [el("b", {}, leadText(lead)), `: `, el("b", {}, best.model), T(` แม่นที่สุด — คลาดเฉลี่ย ${fmt(best.mae)} °C (${tempHabit(best)})`, ` is most accurate — average error ${fmt(best.mae)} °C (${tempHabit(best)})`), few,
          rows.length > 1 ? T(` · คลาดมากที่สุด ${worst.model} (${fmt(worst.mae)} °C)`, ` · largest error ${worst.model} (${fmt(worst.mae)} °C)`) : ""];
     $("v-summary").replaceChildren(el("p", {}, ...sum));
@@ -930,22 +947,22 @@ function renderVerify() {
     const worstMae = Math.max(...rows.map((r) => r.mae || 0), 0.1);
     const barCell = (pct, text) => el("td", { class: "barcell" },
       el("span", { class: "meter wide", "aria-hidden": "true" }, el("i", { style: `width:${Math.max(3, pct)}%` })), " ", el("b", {}, text));
-    const head = rain ? ["#", T("โมเดล", "Model"), "CSI (0–100)", T("ทายถูกรวม", "Accuracy"), T("ทายบ่อยไป/น้อยไป", "Too often / too rarely"), T("ครั้ง", "Cases")]
+    const head = rain ? ["#", T("โมเดล", "Model"), "CSI (0–100)", "ETS", T("ทายถูกรวม", "Accuracy"), T("ทายบ่อยไป/น้อยไป", "Too often / too rarely"), T("ครั้ง", "Cases")]
                       : ["#", T("โมเดล", "Model"), T("คลาดเฉลี่ย MAE (น้อยดีกว่า)", "MAE (lower is better)"), T("สูง/ต่ำกว่าจริง", "Too warm / too cold"), T("ครั้ง", "Cases")];
     $("v-table").replaceChildren(el("table", { class: "v-simple" },
       el("thead", {}, el("tr", {}, ...head.map((h, i) => el("th", { style: i === 1 ? "text-align:left" : null }, h)))),
       el("tbody", {}, rows.map((r, i) => el("tr", { class: r.model === state.highlight ? "accent" : null },
         el("td", { class: "rank" }, i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1),
-        el("th", { scope: "row" }, tx(r.model), r.grid_km ? el("span", { class: "km" }, `${r.grid_km} ${KM}`) : null),
+        el("th", { scope: "row" }, tx(r.model) + (six ? sixMark(r.model) : ""), r.grid_km ? el("span", { class: "km" }, `${r.grid_km} ${KM}`) : null),
         ...(rain
-          ? [barCell(r.csi ?? 0, fmt(r.csi, 0)), el("td", { class: "num" }, `${fmt(r.acc, 0)}%`), el("td", {}, habit(r)),
+          ? [barCell(r.csi ?? 0, r.csi == null ? "–" : fmt(r.csi, 0)), el("td", { class: "num" }, r.ets == null ? "–" : fmt(r.ets, 0)), el("td", { class: "num" }, `${fmt(r.acc, 0)}%`), el("td", {}, habit(r)),
              el("td", { class: "num" }, num(r.n))]
           : [barCell(100 * (r.mae || 0) / worstMae, `${fmt(r.mae)} °C`), el("td", {}, tempHabit(r)),
              el("td", { class: "num" }, num(r.n))]))))));
 
     // รายละเอียดเชิงเทคนิค
     const cols = rain
-      ? [["csi", "CSI %"], ["acc", "Accuracy %"], ["pod", "POD %"], ["far", "FAR %"], ["bias", "Bias"], ["mae", `MAE ${MM}`], ["n", "n"]]
+      ? [["csi", "CSI %"], ["ets", "ETS %"], ["acc", "Accuracy %"], ["pod", "POD %"], ["far", "FAR %"], ["bias", "Bias"], ["mae", `MAE ${MM}`], ["n", "n"]]
       : [["mae", "MAE °C"], ["bias", "Bias °C"], ["rmse", "RMSE °C"], ["n", "n"]];
     $("v-table-full").replaceChildren(el("table", {},
       el("thead", {}, el("tr", {}, el("th", { style: "text-align:left" }, T("โมเดล", "Model")), ...cols.map(([, h]) => el("th", {}, h)))),
@@ -957,7 +974,7 @@ function renderVerify() {
         ...[T("Brier (ต่ำดี)", "Brier (lower is better)"), T("ทายถูก %", "Accuracy %"), "POD %", "FAR %", "n"].map((h) => el("th", {}, h)))),
       el("tbody", {}, ens.map((r) => el("tr", {}, el("th", { scope: "row" }, r.model),
         ...["brier", "acc", "pod", "far", "n"].map((k) => el("td", { class: "num" }, r[k] == null ? "–" : fmt(r[k], k === "brier" ? 3 : k === "n" ? 0 : 1)))))))] : []));
-    const thr = !rain ? "" : ["tmd3h", "tw3h", "user", "national3h"].includes(pick.source)
+    const thr = !rain ? (six ? sixNote() : "") : vThr ? T(`นับว่า “ฝนตก” เมื่อ ≥ ${vThr} มม. ต่อวัน`, `“Rain” means ≥ ${vThr} mm per day`) : ["tmd3h", "tw3h", "user", "national3h"].includes(pick.source)
       ? T("นับว่า “ฝนตก” เมื่อ ≥ 0.2 มม. ใน 3 ชม.", "“Rain” means ≥ 0.2 mm in 3 h") : T("นับว่า “ฝนตก” เมื่อ ≥ 1 มม. ต่อวัน", "“Rain” means ≥ 1 mm per day");
     $("v-note").textContent = T(`ค่าที่วัดได้ ${num(pick.n_obs)} ครั้ง จาก ${pick.n_points} จุด`, `${num(pick.n_obs)} measurements from ${pick.n_points} points`) + (thr ? " · " + thr : "");
   }
@@ -1893,16 +1910,17 @@ function renderNatVf() {
     const x = col(D.national)[a]?.[0], y = col(D.national)[b]?.[0];
     return x == null ? 1 : y == null ? -1 : ntIsMae() ? x - y : y - x;
   });
+  const six = ["tmax", "tmin"].includes(nt.vvar);
   $("nt-table").replaceChildren(el("table", { class: "hs-table nt-vtable" },
     el("thead", {}, el("tr", {}, el("th", {}, T("โมเดล", "Model")), ...regs.map((r) => el("th", {}, EN ? tx(r) : r.replace("ภาค", ""))), el("th", {}, T("ทั้งประเทศ", "Thailand")))),
-    el("tbody", {}, rowModels.map((m) => el("tr", {}, el("td", {}, m),
+    el("tbody", {}, rowModels.map((m) => el("tr", {}, el("td", {}, m + (six ? sixMark(m) : "")),
       ...cols.map((t, j) => {
         const a = t[m];
         if (!a || a[0] == null) return el("td", {}, "–");
         const c = ntStep(a[0], scale);
         return el("td", { class: "lv", style: `background:${c};color:${inkOn(c)};${best[j] === m ? "font-weight:700;outline:2px solid var(--ink);outline-offset:-2px" : ""}` },
           fmt(a[0], ntIsMae() ? 2 : 0), el("small", {}, `${a[4] ?? a[2]} ${T("ครั้ง", "cases")}`));
-      }))))));
+      }))))), ...(six ? [el("p", { class: "note", style: "margin:6px 12px 10px" }, sixNote())] : []));
   if (!nt.ssel) nt.ssel = "48455";
   renderNatVfDetail();
 }
@@ -1923,13 +1941,13 @@ function renderNatVfDetail() {
       `Latest measurement ${s.time ? s.time.replace("T", " ") : "–"}: temperature ${fmt(s.temp)} °C · rain 24 h ${fmt(s.rain_24h)} mm`)),
     models.length ? el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, `${NT_VAR[nt.vvar].label} (${NT_VAR[nt.vvar].metric})`), ...leads.map((l) => el("th", {}, `${l.replace("H", "")} ${H}`)))),
-      el("tbody", {}, models.map((m) => el("tr", {}, el("td", {}, m), ...leads.map((l) => {
+      el("tbody", {}, models.map((m) => el("tr", {}, el("td", {}, m + (["tmax", "tmin"].includes(nt.vvar) ? sixMark(m) : "")), ...leads.map((l) => {
         const a = t[l]?.[m];
         if (!a || a[0] == null) return el("td", {}, "–");
         const c = ntStep(a[0], scale);
         return el("td", {}, el("span", { class: "hs-lvl", style: `background:${c};color:${inkOn(c)}` }, fmt(a[0], ntIsMae() ? 2 : 0)));
       }))))) : el("p", {}, T("สถานีนี้ยังไม่มีข้อมูลให้เทียบ", "No forecast–measurement pairs for this station yet")),
-    el("p", { class: "note" }, ntIsMae() ? T("MAE = คลาดเฉลี่ยกี่ °C ยิ่งน้อยยิ่งดี", "MAE = average error in °C, lower is better")
+    el("p", { class: "note" }, ntIsMae() ? T("MAE = คลาดเฉลี่ยกี่ °C ยิ่งน้อยยิ่งดี", "MAE = average error in °C, lower is better") + (["tmax", "tmin"].includes(nt.vvar) ? ` · ${sixNote()}` : "")
       : T("CSI = คะแนนจับฝน (0–100) ยิ่งสูงยิ่งดี · ฝนตก = ≥ 1 มม./วัน", "CSI = rain-catching score (0–100), higher is better · rain = ≥ 1 mm/day")));
 }
 

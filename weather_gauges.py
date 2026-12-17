@@ -208,9 +208,10 @@ def sections(archive, days=30, cfg=None):
             groups += [(f"{l}|{grp}", g) for (l, grp), g in sub.groupby(["lead", "group"]) if grp != "ไม่ทราบ"]
         order = ["H24", "H72", "H168", "H24|เมือง", "H24|ชานเมือง", "H24|ชนบท"]
         for lead, g in sorted(groups, key=lambda x: order.index(x[0]) if x[0] in order else 99):
-            rows = [{"model": m, "grid_km": meta.get(m), **v._rain_scores(mg)} for m, mg in g.groupby("model")]
-            rows.sort(key=lambda r: (-(r["csi"] or 0), -(r["acc"] or 0)))
+            rows = v.rain_rows(g, meta)
             if len(rows) >= 2:
                 sec["tables"][lead] = rows
+                for t in v.HEAVY_THRESHOLDS:
+                    sec.setdefault("thr_tables", {}).setdefault(str(t), {})[lead] = v.rain_rows(v.at_threshold(g, t), meta)
                 sec["leads"].append(lead)
     return [secA, secB]

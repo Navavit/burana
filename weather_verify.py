@@ -660,14 +660,31 @@ def load_pairs(archive, days=None):
 # ---------------------------------------------------------------------------
 # คะแนน
 # ---------------------------------------------------------------------------
+HEAVY_THRESHOLDS = (10, 35)            # มม./วัน: ฝนปานกลางขึ้นไป และฝนหนัก (เพิ่มจากเกณฑ์ฝนตก 1 มม.)
+DAILY_RAIN = {"national", "thaiwater24h"}
+
+
+def at_threshold(g, thr):
+    """นับเหตุการณ์ใหม่ที่เกณฑ์ thr มม. จากปริมาณฝนของคู่เดิม"""
+    g = g.dropna(subset=["fc", "ob"])
+    return g.assign(ev_fc=g["fc"] >= thr, ev_ob=g["ob"] >= thr)
+
+
+def rain_rows(g, meta):
+    """คะแนนฝนของทุกแบบจำลอง เรียงตาม CSI"""
+    rows = [{"model": m, "grid_km": meta.get(m), **_rain_scores(mg)} for m, mg in g.groupby("model")]
+    return sorted(rows, key=lambda r: (-(r["csi"] or 0), -(r["acc"] or 0)))
+
+
 def _rain_scores(g):
     fc, ob = g["ev_fc"].astype(bool), g["ev_ob"].astype(bool)
     hits, misses = int((fc & ob).sum()), int((~fc & ob).sum())
     fa, cn = int((fc & ~ob).sum()), int((~fc & ~ob).sum())
     n = hits + misses + fa + cn
     div = lambda a, b: round(100 * a / b, 1) if b else None
+    chance = (hits + misses) * (hits + fa) / n if n else 0      # จำนวนที่ถูกได้โดยบังเอิญ (ใช้ใน ETS)
     out = {"n": n, "acc": div(hits + cn, n), "pod": div(hits, hits + misses), "far": div(fa, hits + fa),
-           "csi": div(hits, hits + misses + fa), "bias": round((hits + fa) / (hits + misses), 2) if hits + misses else None,
+           "csi": div(hits, hits + misses + fa), "ets": div(hits - chance, hits + misses + fa - chance), "bias": round((hits + fa) / (hits + misses), 2) if hits + misses else None,
            "n_rain": hits + misses}
     if (g["kind"] == "ens").all():
         out["brier"] = round(float(((g["fc"] / 100 - ob.astype(float)) ** 2).mean()), 3)
@@ -722,6 +739,9 @@ def leaderboard(archive, days=30, cfg=None):
                         rows.sort(key=lambda r: r["mae"])
                     if len(rows) >= 2:                               # โมเดลเดียวเทียบกับใครไม่ได้
                         sec[key][lead] = rows
+                        if kind == "det" and spec["source"] in DAILY_RAIN and spec["variable"] == "rain":
+                            for thr in HEAVY_THRESHOLDS:
+                                sec.setdefault("thr_tables", {}).setdefault(str(thr), {})[lead] = rain_rows(at_threshold(k, thr), meta)
             sec["leads"] = [l for l in sec["leads"] if l in sec["tables"] or l in sec["ens_tables"]]
         out["sections"].append(sec)
     return out

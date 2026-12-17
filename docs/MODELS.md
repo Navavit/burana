@@ -383,9 +383,14 @@ ensemble ทุกระบบ **หยาบกว่า** deterministic เพ
 | POD % (Probability of Detection) | hits / (hits + misses) | สูง |
 | FAR % (False Alarm Ratio) | FA / (hits + FA) | ต่ำ |
 | CSI % (Critical Success Index) | hits / (hits + misses + FA) | สูง ไม่ถูกหลอกด้วยวันที่ไม่ตก |
+| ETS % (Equitable Threat Score) | (hits − c) / (hits + misses + FA − c) โดย c = (hits + misses)(hits + FA) / n | สูง · 0 = ไม่ดีกว่าเดาสุ่ม |
 | Bias | (hits + FA) / (hits + misses) | ≈ 1 |
 | MAE มม. | เฉลี่ย \|พยากรณ์ − วัดได้\| | ต่ำ (เฉพาะที่ใส่ปริมาณ) |
 | Brier (ensemble) | เฉลี่ย (p − o)² โดย p = โอกาส 0–1, o = 1 ถ้าตก | ต่ำ (0 = สมบูรณ์) |
+
+ฝนรายวันมี 3 เกณฑ์: ≥ 1 มม. (ค่าเริ่มต้น), ≥ 10 มม. และ ≥ 35 มม. (`thr_tables` ใน `verification.json`)
+
+**Tmax/Tmin ของ ECMWF AIFS, NOAA AIGFS และ JMA GSM** คิดจากค่าที่มีจริงทุก 6 ชม. (ชั่วโมงอื่นเป็นการประมาณค่าในช่วง) จึงมักพลาดจุดสูงสุด/ต่ำสุดของวัน และเทียบอันดับกับโมเดลอื่นตรง ๆ ไม่ได้
 
 อันดับโมเดลเรียงตาม **CSI** ก่อน แล้วตามด้วยทายถูก % เพราะในฤดูแล้ง Accuracy จะสูงเกินจริงได้ (แค่ทายว่า "ไม่ตก" ตลอดก็ถูกเกือบทุกวัน)
 
