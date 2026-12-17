@@ -1,0 +1,11 @@
+{
+ "obs_time": "2026-12-17 15:51:00",
+ "location": "ตำแหน่งของผู้ใช้ (GPS)",
+ "lat": 13.84778,
+ "lon": 100.56976,
+ "rained": false,
+ "amount_mm": null,
+ "note": "",
+ "source": "issue#57",
+ "created_at": "2026-12-17 15:53:19"
+}
