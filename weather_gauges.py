@@ -191,12 +191,14 @@ def sections(archive, days=30, cfg=None):
     if not files:
         return [secA, secB]
     df = pd.concat([pd.read_csv(f, dtype={"id": str}).assign(date=f.name[:10]) for f in files], ignore_index=True)
+    dens = density_table()                         # จัดกลุ่มด้วยตารางปัจจุบันทุกวัน ไม่ใช้กลุ่มที่บันทึกไว้ในไฟล์เก่า (อาจมาจากแผนที่ประชากรคนละชุด)
+    df["group"] = df["id"].map(dens).map(group_of)
     cols = [c for c in df.columns if c.startswith(("A|", "B|"))]
     long = df.melt(id_vars=["id", "date", "group", "ob"], value_vars=cols, var_name="k", value_name="fc").dropna(subset=["fc", "ob"])
     parts = long["k"].str.split("|", expand=True)
     long["set"], long["model"], long["lead"] = parts[0], parts[1], parts[2]
     long["ev_fc"], long["ev_ob"], long["kind"] = long["fc"] >= thr, long["ob"] >= thr, "det"
-    for sec, sub, split in ((secA, long[long["set"] == "A"], False), (secB, long[long["set"] == "B"], True)):
+    for sec, sub, split in ((secA, long[(long["set"] == "A") & (long["group"] == "เมือง")], False), (secB, long[long["set"] == "B"], True)):
         if sub.empty:
             continue
         sec["n_obs"] = int(sub[["id", "date"]].drop_duplicates().shape[0])

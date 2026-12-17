@@ -142,7 +142,7 @@ def verification_points(archive, locations, tmd3h, thaiwater, cfg=None):
             pts[f"tmd:{s['id']}"] = {"key": f"tmd:{s['id']}", "kind": "tmd", "id": s["id"], "name": f"สถานี{s['name']}",
                                      "lat": s["lat"], "lon": s["lon"], "for": name, "dist_km": s["dist_km"]}
         # เครื่องวัดฝนหนาแน่น (เช่น กทม.): หลายจุด แต่ละจุดห่างกัน ≥ min_spacing_km
-        #   provinces + min_density = ทุกเครื่องในเขตเมือง (WorldPop ≥ min_density คน/ตร.กม.) ของจังหวัดที่ระบุ
+        #   provinces + min_density = ทุกเครื่องในเขตเมือง (GHS-POP ≥ min_density คน/ตร.กม.) ของจังหวัดที่ระบุ
         #   ไม่ระบุ = ในรัศมี radius_km จากตำแหน่ง
         dense = (cfg.get("dense_gauges") or {}).get(name)
         provs = set(dense.get("provinces") or []) if dense else set()
