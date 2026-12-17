@@ -85,7 +85,7 @@ async function main() {
     return [a.replace(/^branch data:\s*/, ""), b || ""];
   };
   const code = (s) => (EN ? s.replace(/<ปี>/g, "<year>").replace(/<รหัส>/g, "<code>").replace(/\(ฝนและอุณหภูมิ\)/, "(rain and temperature)")
-    .replace(/ย้อนหลัง ก\.ค\. 2567 – ก\.ย\. 2569 ณ สถานีกรมอุตุฯ:/, "history Jul 2024 – Sep 2026 at TMD stations:") : s);
+    .replace(/ย้อนหลังตั้งแต่ มิ\.ย\. 2567 ถึงเดือนล่าสุดที่ครบ ณ สถานีกรมอุตุฯ:/, "history from Jun 2024 to the last complete month at TMD stations:") : s);
   const VIEWS = {
     source: { label: T("มาจากไหน", "Source"),
       note: T("หน่วยงานที่ผลิตข้อมูล ตัวแปร พื้นที่ที่ครอบคลุม (จำนวนปัจจุบันคิดจากข้อมูลจริง) และสัญญาอนุญาต",

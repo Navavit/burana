@@ -1,6 +1,6 @@
 """พยากรณ์ย้อนหลัง ณ สถานีของกรมอุตุนิยมวิทยา จาก Open-Meteo Previous Runs API → ตาราง forecast_prevrun
 
-ใช้ศึกษาความถูกต้องย้อนหลังในช่วงที่ระบบยังไม่ได้เก็บรอบพยากรณ์จริง (ก่อน ก.ย. 2569) โดยเทียบกับค่าตรวจวัดของ
+ใช้ศึกษาความถูกต้องย้อนหลังหลายฤดูกาล ต่อเนื่องถึงเดือนล่าสุดที่ครบ (รอบพยากรณ์จริงรายวันอยู่ใน forecast_point) โดยเทียบกับค่าตรวจวัดของ
 NOAA GHCNh / GSOD ที่สถานีเดียวกัน (site_id = tmd:<WMO>)
 
 previous_dayN = แต่ละชั่วโมงใช้ค่าที่แบบจำลองทายไว้ล่วงหน้า 24N–24N+23 ชม. โดยประมาณ (ต่อกันจากหลายรอบ)
@@ -22,13 +22,15 @@ import weather_core as core
 from . import history
 
 RELEASE = "db-prevruns"
-START, END = "2024-07", "2026-09"                       # หลัง ก.ย. 2569 ใช้รอบพยากรณ์จริงที่ระบบเก็บไว้
+START = "2024-06"                                       # ถึงเดือนล่าสุดที่ครบ (ดู months)
 LEADS = [1, 2, 3, 5, 7]
 VARS = {"precipitation": "precip", "temperature_2m": "t2m"}
-# Open-Meteo key ใน Previous Runs (ECMWF IFS ใช้ชุด 0.25° ซึ่งมีย้อนหลังถึง 2567) — ไม่รวม AIGFS (ไม่มีใน Previous Runs)
-# และ KMA GDPS / BOM ACCESS-G (หยุดปรับปรุง)
+# Open-Meteo key ใน Previous Runs (ECMWF IFS ใช้ชุด 0.25° ซึ่งมีย้อนหลังถึง 2567) — ไม่รวม KMA GDPS / BOM ACCESS-G (หยุดปรับปรุง)
+# โมเดล AI ของ NOAA: GraphCast มีราว มิ.ย. 2567 – พ.ค. 2569 และ AIGFS ตั้งแต่ ม.ค. 2569 ทั้งคู่ขาดเป็นบางช่วง
 MODELS = ["ecmwf_ifs025", "ecmwf_aifs025_single", "gfs_global", "icon_global", "jma_gsm", "gem_global",
-          "ukmo_global_deterministic_10km", "cma_grapes_global", "meteofrance_arpege_world"]
+          "ukmo_global_deterministic_10km", "cma_grapes_global", "meteofrance_arpege_world",
+          "gfs_graphcast025", "ncep_aigfs025"]
+PROBE_COST = 3                                          # หน่วยโควตาของ available()
 BATCH = 10                                              # จุดต่อคำขอ
 
 
@@ -61,10 +63,10 @@ def _request(model, lat, lon, start, end, tries=4):
 
 
 def available(model, month):
-    """มีข้อมูลของแบบจำลองในเดือนนั้นหรือไม่ (ทดสอบที่กรุงเทพมหานคร วันที่ 15 · 1 หน่วยโควตา)"""
-    d = f"{month}-15"
-    h = _request(model, [13.75], [100.5], d, d)[0]["hourly"]
-    return any(v is not None for v in h.get("temperature_2m_previous_day1", []))
+    """มีข้อมูลของแบบจำลองในเดือนนั้นหรือไม่ (ทดสอบที่กรุงเทพมหานครทั้งเดือน ทุกตัวแปร เพราะบางโมเดลขาดเป็นช่วง)"""
+    p = pd.Period(month, "M")
+    h = _request(model, [13.75], [100.5], str(p.start_time.date()), str(p.end_time.date()))[0]["hourly"]
+    return any(v is not None for k, x in h.items() if k != "time" for v in x)
 
 
 def model_month(model, month, st):
@@ -86,10 +88,16 @@ def model_month(model, month, st):
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 
+def months(now=None):
+    """START ถึงเดือนล่าสุดที่ครบ (เผื่อ 2 วันให้ต้นทางเติมวันสุดท้ายของเดือน)"""
+    now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
+    return [str(p) for p in pd.period_range(START, (now - pd.Timedelta(days=2)).to_period("M") - 1, freq="M")]
+
+
 def todo(man):
-    """งาน (model, month) ที่ยังไม่มีไฟล์ใน manifest เรียงจากเดือนล่าสุดก่อน"""
+    """งาน (model, month) ที่ยังไม่มีไฟล์ใน manifest: โมเดล AI ของ NOAA ก่อน แล้วเรียงจากเดือนล่าสุด"""
     have = {f["name"] for f in man.get("files", []) if f["release"] == RELEASE}
     skip = set(man.get("prevrun_unavailable", []))
-    months = [str(p) for p in pd.period_range(START, END, freq="M")][::-1]
-    return [(m, mo) for mo in months for m in MODELS
+    jobs = [(m, mo) for mo in months()[::-1] for m in MODELS
             if f"forecast_prevrun__{m}_{mo}.parquet" not in have and f"{m}_{mo}" not in skip]
+    return sorted(jobs, key=lambda j: j[0] not in ("gfs_graphcast025", "ncep_aigfs025"))

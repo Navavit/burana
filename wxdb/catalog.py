@@ -112,6 +112,8 @@ def models():
         # ใช้เฉพาะพยากรณ์ย้อนหลัง (Previous Runs มีชุด 0.25° ย้อนถึง 2567)
         {"model_id": "ecmwf_ifs025", "name": "ECMWF IFS 0.25°", "agency": "ECMWF", "kind": "det", "physics": "Physics",
          "grid_km": 28, "members": 1, "source_id": "openmeteo"},
+        {"model_id": "gfs_graphcast025", "name": "NOAA GraphCast", "agency": "NOAA (GraphCast ของ Google DeepMind เริ่มจากข้อมูลตั้งต้นของ GFS)",
+         "kind": "det", "physics": "AI/ML", "grid_km": 28, "members": 1, "source_id": "openmeteo"},
         # เลิกใช้แล้ว แต่ยังมีแถวในตารางข้อเท็จจริง
         {"model_id": "ens_icon_seamless", "name": "DWD ICON-EPS", "agency": "DWD", "kind": "ens", "physics": "Physics",
          "grid_km": 28, "members": 40, "source_id": "openmeteo"},

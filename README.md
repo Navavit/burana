@@ -67,7 +67,7 @@ flowchart LR
 | พยากรณ์ ณ สถานีอุตุนิยมวิทยาทุกแห่ง (จุดตรวจทั่วประเทศ, อุณหภูมิและฝนของทุกแบบจำลอง) | ทุก 3 ชั่วโมง (01, 04, 07, … น. ตรงรอบวัดของกรมอุตุฯ) | `weather_verify.collect_national` | branch `data` → ตาราง `forecast_point` |
 | ค่าตรวจวัดย้อนหลัง (NOAA GHCNh รายชั่วโมง, GSOD รายวัน) และ ERA5-Land/CHIRPS รายวัน ตั้งแต่ 2000 | รายเดือน | `python -m wxdb history`, `reanalysis` | ตาราง `observation`, `reanalysis_daily` |
 | ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง) | วันละ 2 รอบ | `python -m wxdb qc` | ตาราง `observation_qc` |
-| พยากรณ์ย้อนหลัง ณ สถานีกรมอุตุฯ (Open-Meteo Previous Runs, ก.ค. 2024 – ก.ย. 2026) | วันละ 2 รอบ จนครบ (≤ 2,000 หน่วยโควตา/รอบ) | `python -m wxdb prevruns` | ตาราง `forecast_prevrun` |
+| พยากรณ์ย้อนหลัง ณ สถานีกรมอุตุฯ (Open-Meteo Previous Runs, มิ.ย. 2024 – เดือนล่าสุดที่ครบ) | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 2,000 หน่วยโควตา/รอบ) | `python -m wxdb prevruns` | ตาราง `forecast_prevrun` |
 | ฝนจากดาวเทียม IMERG / GSMaP รายวัน (2000–) | ดึงในเครื่องผู้ดูแล (GEE) | `python -m wxdb reanalysis --source gee --datasets imerg gsmap` | ตาราง `reanalysis_daily` |
 | รวมไฟล์รายเดือนและลดขนาดคลังระยะสั้น | รายเดือน | `python -m wxdb pack`, `prune` | `<table>__YYYY-MM.parquet` |
 | ซ่อม manifest (ไฟล์ที่หลุดจากการบันทึกพร้อมกัน) | วันละครั้ง | `python -m wxdb reconcile` | `manifest.json` |
@@ -218,7 +218,7 @@ con.sql("SELECT * FROM observation WHERE site_id = 'tmd:48455' AND var_id = 't2m
 | ค่าตรวจวัดรายวันย้อนหลัง | NOAA GSOD 66–133 สถานีของกรมอุตุนิยมวิทยา (2000–ส.ค. 2025) รวมในจุดเดียวกับสถานีของกรม (`tmd:<WMO>`) | รายวัน |
 | ข้อมูลเชิงกริดย้อนหลัง | ERA5-Land (0.1°) และ CHIRPS v2.0 (0.05°) ณ จุดศูนย์กลางเซลล์ th025 (2000–ปัจจุบัน) | รายวัน |
 | ฝนจากดาวเทียม | NASA IMERG V07 Final และ JAXA GSMaP (ปรับแก้ด้วยเครื่องวัดฝน) 0.1° ณ จุดศูนย์กลางเซลล์ th025 (2000–ปัจจุบัน) | รายวัน |
-| พยากรณ์ย้อนหลัง | Open-Meteo Previous Runs 9 แบบจำลอง ณ สถานีกรมอุตุฯ ล่วงหน้า 1/2/3/5/7 วัน (ก.ค. 2024 – ก.ย. 2026) | รายชั่วโมง |
+| พยากรณ์ย้อนหลัง | Open-Meteo Previous Runs 11 แบบจำลอง (รวม AI 3 ตัว: ECMWF AIFS, NOAA GraphCast, NOAA AIGFS) ณ สถานีกรมอุตุฯ ล่วงหน้า 1/2/3/5/7 วัน (มิ.ย. 2024 – เดือนล่าสุดที่ครบ) | รายชั่วโมง |
 
 รายละเอียดหลักการของแต่ละแบบจำลองอยู่ใน [docs/MODELS.md](docs/MODELS.md)
 

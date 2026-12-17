@@ -288,7 +288,7 @@ def cmd_prevruns(a):
     ทำงานทีละ (แบบจำลอง, เดือน) จนใช้โควตาครบ --budget หน่วย แล้วหยุด (รอบถัดไปทำต่อจากที่ค้าง)"""
     store.ensure_release(prevruns.RELEASE, "ฐานข้อมูล: พยากรณ์ย้อนหลัง (Previous Runs)",
                          "พยากรณ์ย้อนหลังรายชั่วโมง ณ สถานีของกรมอุตุนิยมวิทยา จาก Open-Meteo Previous Runs "
-                         f"({prevruns.START} ถึง {prevruns.END}) — โครงสร้างและวิธีใช้: docs/DATABASE.md")
+                         f"(ตั้งแต่ {prevruns.START} ถึงเดือนล่าสุดที่ครบ) — โครงสร้างและวิธีใช้: docs/DATABASE.md")
     man = store.load_manifest()
     jobs = prevruns.todo(man)
     if not jobs:
@@ -300,10 +300,10 @@ def cmd_prevruns(a):
         used, done, failed = 0, 0, 0
         for model, month in jobs:
             days = pd.Period(month, "M").days_in_month
-            need = prevruns.cost(len(st), days) + 1
+            need = prevruns.cost(len(st), days) + prevruns.PROBE_COST
             if used + need > a.budget:
                 break
-            used += 1
+            used += prevruns.PROBE_COST
             # งานที่ค้างจะกลับมาในรอบถัดไปเอง จึงไม่ให้งานเดียวทำให้ขั้นตอนหลังจากนี้ (รวมไฟล์ ซ่อม manifest) ไม่ได้ทำ
             try:
                 if not prevruns.available(model, month):
@@ -319,7 +319,7 @@ def cmd_prevruns(a):
                     print("⚠️ Previous Runs: ล้มเหลว 3 งาน หยุดรอบนี้", flush=True)
                     break
                 continue
-            used += need - 1
+            used += need - prevruns.PROBE_COST
             if not len(df):
                 continue
             path = store.write_parquet(schema.conform(df, "forecast_prevrun"), Path(d) / f"forecast_prevrun__{model}_{month}.parquet",
