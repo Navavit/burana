@@ -221,6 +221,7 @@
         <ul lang="th">
           <li><b>CSI</b> = Hit ÷ (Hit + Miss + False alarm) — ไม่นับวันที่ทายว่าไม่ตกแล้วไม่ตก จึงวัดได้ตรง ๆ ว่าจับฝนได้ดีแค่ไหน (0–100 ยิ่งสูงยิ่งดี)</li>
           <li><b>ทายถูกรวม (accuracy)</b> = (Hit + Correct negative) ÷ ทั้งหมด — หน้าแล้งค่านี้สูงเกินจริงได้ เพราะทายว่า “ไม่ตก” ก็ถูกเกือบทุกวัน</li>
+          <li><b>ETS</b> = เหมือน CSI แต่หักส่วนที่ทายถูกโดยบังเอิญออก — 0 = ไม่ดีกว่าเดาสุ่ม</li>
           <li><b>Frequency bias</b> — มากกว่า 1 = ทายว่าฝนตกบ่อยเกินไป · น้อยกว่า 1 = ทายน้อยเกินไป</li>
           <li>อุณหภูมิ: <b>MAE</b> = คลาดเฉลี่ยกี่ °C (ยิ่งน้อยยิ่งดี) · <b>bias</b> = ทายสูงหรือต่ำกว่าจริงโดยเฉลี่ย · <b>RMSE</b> = ให้น้ำหนักกับครั้งที่คลาดมาก</li>
           <li>จัดอันดับแยกตามเวลาล่วงหน้า เพราะแต่ละโมเดลพยากรณ์ได้ไกลไม่เท่ากัน · ถ้ามีข้อมูลไม่ถึง 30 ครั้ง ผลยังเปลี่ยนได้มาก</li>
@@ -228,6 +229,7 @@
         <ul lang="en">
           <li><b>CSI</b> = Hit ÷ (Hit + Miss + False alarm) — ignores correct “dry” calls, so it shows directly how well rain is caught (0–100, higher is better)</li>
           <li><b>Accuracy</b> = (Hit + Correct negative) ÷ all — can look too good in the dry season, when “no rain” is right almost every day</li>
+          <li><b>ETS</b> = like CSI, minus the hits expected by chance — 0 = no better than guessing</li>
           <li><b>Frequency bias</b> — above 1 = rain forecast too often · below 1 = too rarely</li>
           <li>Temperature: <b>MAE</b> = average error in °C (lower is better) · <b>bias</b> = forecast too warm or too cold on average · <b>RMSE</b> = gives more weight to large errors</li>
           <li>Ranked separately for each lead time, because models forecast different distances ahead · with fewer than 30 cases, results can still change a lot</li>
