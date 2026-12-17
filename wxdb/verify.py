@@ -23,11 +23,14 @@ OBS_DAILY = {"precip": "precip", "tmax": "tmax", "tmin": "tmin"}
 def daily_obs(con, start, end, sources=("tmd", "noaa_gsod", "noaa_ghcnh")):
     """ค่าตรวจวัดรายวันที่สิ้นสุด 07:00 น. (time = 00 UTC) — ฝนของ GHCNh ใช้เฉพาะเมื่อขอ เพราะรายงานเฉพาะวันที่ฝนตก"""
     src = ",".join(f"'{s}'" for s in sources)
+    # ตัดฝนของ GHCNh ก่อนเลือกแหล่ง: ถ้าใช้ observation_best (GHCNh มาก่อน GSOD) แล้วค่อยตัด วันฝนตกของ GSOD จะหายไปด้วย
     return con.sql(f"""
-        SELECT site_id, time, var_id, value, source_id FROM observation_best
+        SELECT site_id, time, var_id, value, source_id FROM observation
         WHERE period_h = 24 AND hour(time) = 0 AND var_id IN ('precip', 'tmax', 'tmin') AND source_id IN ({src})
           AND NOT (var_id = 'precip' AND source_id = 'noaa_ghcnh')
-          AND time > TIMESTAMP '{start}' AND time <= TIMESTAMP '{end}'""").df()
+          AND time > TIMESTAMP '{start}' AND time <= TIMESTAMP '{end}'
+        QUALIFY row_number() OVER (PARTITION BY site_id, time, var_id ORDER BY
+          CASE source_id WHEN 'tmd' THEN 0 WHEN 'noaa_ghcnh' THEN 1 ELSE 2 END) = 1""").df()
 
 
 def daily_fc(con, start, end, models=None, leads=None):
