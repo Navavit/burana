@@ -44,7 +44,10 @@
         "นครปฐม"
       ],
       "min_density": 1500,
-      "min_spacing_km": 2
+      "cell_deg": 0.05,
+      "seed": 20261218,
+      "min_complete": 0.9,
+      "complete_days": 30
     }
   },
   "site_locations": [

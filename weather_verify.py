@@ -141,38 +141,19 @@ def verification_points(archive, locations, tmd3h, thaiwater, cfg=None):
         if s and (f"tmd:{s['id']}" not in pts or pts[f"tmd:{s['id']}"].get("national")):
             pts[f"tmd:{s['id']}"] = {"key": f"tmd:{s['id']}", "kind": "tmd", "id": s["id"], "name": f"สถานี{s['name']}",
                                      "lat": s["lat"], "lon": s["lon"], "for": name, "dist_km": s["dist_km"]}
-        # เครื่องวัดฝนหนาแน่น (เช่น กทม.): หลายจุด แต่ละจุดห่างกัน ≥ min_spacing_km
-        #   provinces + min_density = ทุกเครื่องในเขตเมือง (GHS-POP ≥ min_density คน/ตร.กม.) ของจังหวัดที่ระบุ
-        #   ไม่ระบุ = ในรัศมี radius_km จากตำแหน่ง
         dense = (cfg.get("dense_gauges") or {}).get(name)
-        provs = set(dense.get("provinces") or []) if dense else set()
-        min_dens = float(dense.get("min_density", 0)) if dense else 0.0
-        dens = gauges_density() if provs or min_dens else {}
-
-        def eligible(g):
-            if provs and g.get("province") not in provs:
-                return False
-            return not min_dens or (dens.get(str(g["id"])) or 0) >= min_dens
-        if provs or min_dens:                  # จุดเดิมที่ยังรายงานอยู่แต่ไม่เข้าเกณฑ์ใหม่ = เลิกใช้ (ประวัติคะแนนยังอยู่)
-            for g in thaiwater:
-                k = f"tw:{g['id']}"
-                if k in pts and pts[k].get("for") == name and not eligible(g):
-                    del pts[k]
-        n_want = int(dense["n"]) if dense else per_loc
-        radius = float(dense.get("radius_km", GAUGE_MAX_KM)) if dense else GAUGE_MAX_KM
-        spacing = float(dense.get("min_spacing_km", 2.0)) if dense else 0.0
+        if dense:                                   # เครื่องวัดฝนหนาแน่นในเมือง (เช่น กทม.): สุ่มแบบสมดุลเชิงพื้นที่
+            if thaiwater:                           # ThaiWater ล่ม = คงจุดเดิม
+                _dense_draw(pts, name, lat, lon, dense, thaiwater, archive, now)
+            continue
         chosen = [p for p in pts.values() if p["kind"] == "tw" and p.get("for") == name and p.get("active", True)]
         near = []
-        for g in sorted((g for g in thaiwater if (eligible(g) if provs or min_dens
-                                                   else weather_now.distance_km(lat, lon, g["lat"], g["lon"]) <= radius)),
+        for g in sorted((g for g in thaiwater if weather_now.distance_km(lat, lon, g["lat"], g["lon"]) <= GAUGE_MAX_KM),
                         key=lambda g: weather_now.distance_km(lat, lon, g["lat"], g["lon"])):
-            if len(chosen) + len(near) >= n_want:
+            if len(chosen) + len(near) >= per_loc:
                 break
-            if f"tw:{g['id']}" in pts:
-                continue
-            if any(weather_now.distance_km(g["lat"], g["lon"], c["lat"], c["lon"]) < spacing for c in chosen + near):
-                continue
-            near.append(g)
+            if f"tw:{g['id']}" not in pts:
+                near.append(g)
         for g in near:
             key = f"tw:{g['id']}"
             if key not in pts:
@@ -187,6 +168,60 @@ def verification_points(archive, locations, tmd3h, thaiwater, cfg=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(list(pts.values()), ensure_ascii=False, indent=1), encoding="utf-8")
     return list(pts.values())
+
+
+def gauge_completeness(archive, days=30):
+    """{id: สัดส่วนวันที่เครื่องรายงานฝนรายวัน} ใน days วันล่าสุดของ obs/twday · {} ถ้ายังไม่มีข้อมูล"""
+    files = sorted((Path(archive) / "obs" / "twday").glob("*.csv.gz"))[-days:]
+    if not files:
+        return {}
+    n = pd.concat([pd.read_csv(f, usecols=["id"], dtype={"id": str}).drop_duplicates() for f in files])["id"].value_counts()
+    return (n / len(files)).to_dict()
+
+
+def _dense_draw(pts, name, lat, lon, dense, thaiwater, archive, now):
+    """สุ่มแบบสมดุลเชิงพื้นที่ (spatially balanced random sample) ลงใน pts
+
+    ประชากร   เครื่องที่รายงานอยู่ ใน provinces ที่ GHS-POP ≥ min_density และรายงานฝนรายวันครบ ≥ min_complete ใน complete_days วัน
+    แบ่งชั้น   ช่องกริด cell_deg องศา · ลำดับช่องและลำดับเครื่องในช่องสุ่มด้วย sha256(seed:รหัส) (ทำซ้ำได้ ไม่ขึ้นกับลำดับข้อมูล)
+    เลือก     n ช่องแรกตามลำดับสุ่ม ช่องละ 1 เครื่อง · ตรึงเครื่องที่สุ่มได้ไว้ตราบที่ยังรายงาน (ไม่สุ่มใหม่ทุกรอบ)
+    ทดแทน    เครื่องหยุดรายงาน → เครื่องถัดไปในช่องเดียวกัน · ช่องไม่เหลือเครื่อง → ช่องถัดไปตามลำดับสุ่ม
+    จุดเดิมที่ไม่อยู่ในชุดสุ่มถูกเลิกใช้ (ประวัติคะแนนยังอยู่ใน pairs)"""
+    import hashlib
+    seed, deg = str(dense.get("seed", 1)), float(dense.get("cell_deg", 0.05))
+    draw = f"seed={seed} cell={deg}"
+    provs = set(dense.get("provinces") or [])
+    min_dens = float(dense.get("min_density", 0))
+    dens = gauges_density() if min_dens else {}
+    comp = gauge_completeness(archive, int(dense.get("complete_days", 30)))
+    min_comp = float(dense.get("min_complete", 0.9))
+
+    def rank(x):
+        return hashlib.sha256(f"{seed}:{x}".encode()).hexdigest()
+
+    def cell(la, lo):
+        return f"{round(la / deg)}_{round(lo / deg)}"
+    pool = {}
+    for g in sorted(thaiwater, key=lambda g: rank(g["id"])):
+        if ((not provs or g.get("province") in provs) and (dens.get(str(g["id"])) or 0) >= min_dens
+                and (not comp or comp.get(str(g["id"]), 0) >= min_comp)):
+            pool.setdefault(cell(g["lat"], g["lon"]), []).append(g)
+    live = {str(g["id"]) for g in thaiwater}
+    kept = {cell(p["lat"], p["lon"]): p for p in pts.values()
+            if p["kind"] == "tw" and p.get("for") == name and p.get("draw") == draw and str(p["id"]) in live}
+    chosen = {}
+    for c in sorted(set(pool) | set(kept), key=rank)[:int(dense["n"])]:
+        p = kept.get(c)
+        if p is None:
+            g = pool[c][0]
+            p = {"key": f"tw:{g['id']}", "kind": "tw", "id": g["id"], "name": f"โทรมาตร{g['name']} ({g['area']})",
+                 "lat": g["lat"], "lon": g["lon"], "for": name,
+                 "dist_km": round(weather_now.distance_km(lat, lon, g["lat"], g["lon"]), 1),
+                 "agency": g.get("agency"), "active": True, "last_seen": now.isoformat(timespec="minutes"), "draw": draw}
+        chosen[p["key"]] = p
+    for k in [k for k, p in pts.items() if p["kind"] == "tw" and p.get("for") == name and k not in chosen]:
+        del pts[k]
+    pts.update(chosen)
 
 
 def national_points(tmd3h):
