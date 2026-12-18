@@ -149,6 +149,14 @@ DATASETS = [
                 "ย้อนหลังตั้งแต่ มิ.ย. 2567 ถึงเดือนล่าสุดที่ครบ ณ สถานีกรมอุตุฯ: release db-prevruns → forecast_prevrun",
      "use": "การตรวจสอบความถูกต้องระดับประเทศ ล่วงหน้า 24/72/168 ชม. · ชุดย้อนหลังใช้ศึกษาความถูกต้องหลายฤดูกาล (11 แบบจำลอง, ล่วงหน้า 1/2/3/5/7 วัน)",
      "limits": "previous_dayN ต่อกันจากหลายรอบ (ไม่ใช่ Day N จากรอบเดียว) · ชุดย้อนหลังดึงทีละเดือนภายในโควตาฟรี (~4,000 หน่วย/วัน) จนครบ", "live": "prevruns"},
+    {"id": "mlwp", "group": "fc", "name": "พยากรณ์ย้อนหลังจากแบบจำลอง AI (NOAA/CIRA)",
+     "provider": "NOAA GSL / CIRA (AWS Open Data)", "url": "https://registry.opendata.aws/aiwp/", "license": "สาธารณสมบัติ (US Gov)",
+     "variables": "อุณหภูมิ 2 ม. ทุกแบบจำลอง · ฝนสะสม 6 ชม. เฉพาะ GraphCast",
+     "spatial": "จุดกริดใกล้สถานีกรมอุตุฯ ทุกแห่ง (กริด 0.25°)", "native": "ทุก 6 ชม. ล่วงหน้า 6–168 ชม. (รอบ 00 UTC)",
+     "update": "วันละครั้ง ทีละเดือน", "latency": "เดือนล่าสุดที่ครบ",
+     "storage": "release db-mlwp → forecast_point (ตั้งแต่ มิ.ย. 2567)",
+     "use": "เทียบแบบจำลอง AI 4 ตัว (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ที่เริ่มจาก GFS และ IFS",
+     "limits": "Aurora เริ่ม 2568 · ชุดเริ่มจาก IFS ขาดช่วง ส.ค. 2567–ม.ค. 2568", "live": "mlwp"},
     {"id": "province_fc", "group": "fc", "name": "พยากรณ์รายจังหวัด 7 วัน",
      "provider": "Open-Meteo (ECMWF IFS, ECMWF AIFS, NOAA GFS, DWD ICON)", "url": "https://open-meteo.com/", "license": "CC BY 4.0 (ใช้งานไม่เชิงพาณิชย์)",
      "variables": "อุณหภูมิสูงสุด/ต่ำสุด, ดัชนีความร้อนสูงสุด, ฝนรวม, ความน่าจะเป็นฝน (สัดส่วนแบบจำลอง)",
@@ -326,6 +334,12 @@ DATASETS_EN = {
                  "use": "Nationwide accuracy at 24/72/168 h ahead · the history set supports multi-season studies (11 models, 1/2/3/5/7 days ahead)",
                  "limits": "previous_dayN joins values from several runs (not Day N from one run) · the history set is fetched a month at a time within the free quota (~4,000 units/day)",
                  "source_update": "On each model's schedule", "latency": "See the model table"},
+    "mlwp": {"name": "AI model reforecasts (NOAA/CIRA)", "license": "Public domain (US Gov)",
+             "variables": "2 m temperature for all models · 6-hour rain for GraphCast only",
+             "spatial": "Nearest grid point to every TMD station (0.25° grid)", "native": "6-hourly, 6–168 h ahead (00 UTC run)",
+             "update": "Daily, one month at a time", "use": "Compare 4 AI models (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) started from GFS and IFS",
+             "limits": "Aurora starts in 2025 · IFS-started runs have a gap Aug 2024–Jan 2025",
+             "source_update": "Daily runs", "latency": "Last complete month"},
     "province_fc": {"name": "7-day forecast by province", "license": "CC BY 4.0 (non-commercial use)",
                     "variables": "Max/min temperature, max heat index, total rain, rain chance (share of models)", "spatial": "Central points of 77 provinces",
                     "native": "Hourly → daily summary", "update": "Every ~6 h", "use": "The 🇹🇭 Nationwide tab", "limits": "Heat index not yet bias-corrected",
@@ -487,6 +501,7 @@ def live_stats(archive, man):
     live["imerg"] = {**_span(man, "reanalysis_daily", "db-history", "imerg")}
     live["gsmap"] = {**_span(man, "reanalysis_daily", "db-history", "gsmap")}
     live["prevruns_db"] = {**_span(man, "forecast_prevrun", "db-prevruns")}
+    live["mlwp"] = {**_span(man, "forecast_point", "db-mlwp")}
     live["grid"] = {**_span(man, "forecast_grid"), "cells": 957}
     # วันแรกที่ระบบมีข้อมูล (ความครอบคลุมเชิงเวลาของแอป) สำหรับชุดที่ไม่มีในสถิติข้างต้น
     runs0 = _first_run(a, [{"lat": la, "lon": lo} for la, lo, *_ in core.resolve_locations()] + loc)
