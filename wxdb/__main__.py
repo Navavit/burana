@@ -8,6 +8,7 @@
   python -m wxdb history [--years 2000-2025]    ค่าตรวจวัดรายชั่วโมงย้อนหลังจาก NOAA GHCNh (ค่าเริ่มต้น: ปีปัจจุบัน)
   python -m wxdb history --source gsod --years 2000-2025   ค่ารายวันจาก NOAA GSOD (รวมกับสถานีของกรมอุตุนิยมวิทยา)
   python -m wxdb prevruns [--budget 4000]       พยากรณ์ย้อนหลัง (Open-Meteo Previous Runs) ณ สถานีกรมอุตุฯ ทำต่อจากที่ค้าง
+  python -m wxdb mlwp [--minutes 40]            โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ทำต่อจากที่ค้าง
   python -m wxdb qc [--days 10]                 ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง)
   python -m wxdb reanalysis [--source gee --years 2000-2026]
                                                ERA5-Land และ CHIRPS รายวัน ณ เซลล์ th025 (ค่าเริ่มต้น: ปรับปรุง 3 เดือนล่าสุด)
@@ -20,11 +21,12 @@ import argparse
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pandas as pd
 
-from . import catalog, etl, grid, gsod, history, metar, points, prevruns, qc, reanalysis, schema, sensor, store
+from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store
 
 
 def _load_dim(name, workdir):
@@ -332,6 +334,45 @@ def cmd_prevruns(a):
         print(f"Previous Runs: เสร็จ {done} งาน · ล้มเหลว {failed} งาน · ใช้โควตา ~{used:,} หน่วย · ค้าง {len(prevruns.todo(man)):,} งาน")
 
 
+def cmd_mlwp(a):
+    """พยากรณ์จากโมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ณ สถานีกรมอุตุฯ → release db-mlwp
+    ทำทีละ (แบบจำลอง, เดือน) จนครบ --minutes นาที แล้วหยุด (รอบถัดไปทำต่อจากที่ค้าง)"""
+    store.ensure_release(mlwp.RELEASE, "ฐานข้อมูล: พยากรณ์จากโมเดล AI ของ NOAA/CIRA",
+                         "Pangu-Weather, GraphCast, FourCastNet v2 และ Aurora ที่ NOAA/CIRA รัน (AWS Open Data: noaa-oar-mlwp-data) "
+                         f"ณ สถานีของกรมอุตุนิยมวิทยา รอบ 00 UTC ล่วงหน้า 6–168 ชม. (ตั้งแต่ {mlwp.START}) — โครงสร้างและวิธีใช้: docs/DATABASE.md")
+    man = store.load_manifest()
+    jobs = mlwp.todo(man)
+    if not jobs:
+        print("โมเดล AI ของ NOAA/CIRA: ครบทุกแบบจำลองและเดือนแล้ว")
+        return
+    t_end, done = time.time() + 60 * a.minutes, 0
+    with tempfile.TemporaryDirectory() as d:
+        site = _load_dim("site", d)
+        st = site[site.site_id.str.startswith("tmd:") & site.lat.notna()].drop_duplicates("site_id").reset_index(drop=True)
+        for model, month in jobs:
+            if time.time() > t_end:
+                break
+            t0 = time.time()
+            try:
+                df = mlwp.model_month(model, month, st)
+            except Exception as e:                      # noqa: BLE001 — งานที่ค้างกลับมาในรอบถัดไปเอง
+                print(f"⚠️ {model} {month}: {type(e).__name__}: {e} · ข้ามไปรอบถัดไป", flush=True)
+                continue
+            if not len(df):
+                man.setdefault("mlwp_unavailable", []).append(f"{model}_{month}")
+                store.save_manifest(man)
+                print(f"{model} {month}: ไม่มีข้อมูลในคลัง", flush=True)
+                continue
+            path = store.write_parquet(schema.conform(df, "forecast_point"), Path(d) / f"forecast_point__mlwp_{model}_{month}.parquet",
+                                       sort=schema.TABLES["forecast_point"]["pk"])
+            store.upload(mlwp.RELEASE, [path])
+            store.register(man, mlwp.RELEASE, [(path, "forecast_point")])
+            store.save_manifest(man)
+            done += 1
+            print(f"{model} {month}: {len(df):,} แถว · {df.init_time.nunique()} รอบ · {time.time() - t0:.0f} วินาที", flush=True)
+    print(f"โมเดล AI ของ NOAA/CIRA: เสร็จ {done} งาน · ค้าง {len(mlwp.todo(man)):,} งาน")
+
+
 def cmd_qc(a):
     """ควบคุมคุณภาพฝนรายวันของโทรมาตร ThaiWater (เทียบสถานีข้างเคียง) → ตาราง observation_qc"""
     now = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
@@ -424,6 +465,9 @@ def main(argv=None):
     pr = s.add_parser("prevruns")
     pr.add_argument("--budget", type=int, default=4000, help="โควตา Open-Meteo สูงสุดที่ใช้ในรอบนี้ (หน่วย)")
     pr.set_defaults(fn=cmd_prevruns)
+    ml = s.add_parser("mlwp")
+    ml.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มงานใหม่หลังจากนี้ (นาที)")
+    ml.set_defaults(fn=cmd_mlwp)
     q = s.add_parser("qc")
     q.add_argument("--days", type=int, default=10)
     q.add_argument("--from", dest="start")

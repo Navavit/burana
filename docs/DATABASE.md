@@ -7,7 +7,7 @@
 | ขอบเขตเชิงพื้นที่ | ประเทศไทย: กริด th025 (0.25°, 957 เซลล์ ซึ่ง 694 เซลล์อยู่ในประเทศ), สถานีอุตุนิยมวิทยา ~128 แห่ง (GHCNh ~160), โทรมาตร ~4,300 เครื่อง, สถานีคุณภาพอากาศ 173 แห่ง, จุดตัวแทน 77 จังหวัดและ 50 เขตของกรุงเทพมหานคร |
 | ขอบเขตเชิงเวลา | ค่าตรวจวัดรายชั่วโมง (GHCNh) ค่าตรวจวัดรายวัน (GSOD, ถึง ส.ค. 2025) และ ERA5-Land/CHIRPS/IMERG/GSMaP รายวัน ตั้งแต่ 1 ม.ค. 2000 · พยากรณ์ย้อนหลัง (Previous Runs) มิ.ย. 2024 – เดือนล่าสุดที่ครบ · ค่าตรวจวัดของหน่วยงานไทยและพยากรณ์ ณ จุด ตั้งแต่ 27 ก.ย. 2569 · พยากรณ์กริดตั้งแต่ 16 ต.ค. 2569 · ปรับปรุงอัตโนมัติทุกวัน |
 | รูปแบบ | Apache Parquet (บีบอัด zstd) แบ่งไฟล์รายเดือน · เวลาเป็น UTC ทั้งหมด |
-| ที่จัดเก็บ | GitHub Releases ของ repository นี้ (`db-catalog`, `db-YYYY-MM`, `db-history`, `db-prevruns`) · ไม่มีค่าใช้จ่ายสำหรับ repository สาธารณะ |
+| ที่จัดเก็บ | GitHub Releases ของ repository นี้ (`db-catalog`, `db-YYYY-MM`, `db-history`, `db-prevruns`, `db-mlwp`) · ไม่มีค่าใช้จ่ายสำหรับ repository สาธารณะ |
 | เครื่องมืออ่าน | DuckDB (SQL), pandas, pyarrow, R `arrow` หรือโปรแกรมใดที่อ่าน Parquet ได้ |
 | ขนาดโดยประมาณ | ~1.3 GB/ปี (พยากรณ์กริด) + ~0.2 GB/ปี (ส่วนอื่น) · ข้อมูลย้อนหลัง 2000–2026 ~0.3 GB · พยากรณ์ย้อนหลัง ~0.2 GB |
 
@@ -29,6 +29,7 @@ flowchart LR
     S10["ERA5-Land · CHIRPS · IMERG · GSMaP<br/>GEE · Open-Meteo · CHC"]
     S11["Open-Meteo Previous Runs<br/>พยากรณ์ย้อนหลัง 2024–2026"]
     S12["เซนเซอร์ของผู้ใช้<br/>ThingsBoard"]
+    S13["NOAA/CIRA AI Weather Prediction<br/>Pangu · GraphCast · FourCastNet · Aurora"]
   end
 
   subgraph HOURLY["รอบรายชั่วโมง · collect.yml"]
@@ -50,6 +51,8 @@ flowchart LR
     D6["wxdb qc · reconcile<br/>วันละครั้ง"]
     D7["wxdb prevruns<br/>วันละ 2 รอบจนครบ"]
     D8["wxdb sensor<br/>วันละ 2 รอบ"]
+    D9["wxdb mlwp<br/>วันละ 2 รอบจนครบ"]
+    R4[("Release db-mlwp<br/>โมเดล AI ของ NOAA/CIRA")]
     R3[("Release db-prevruns<br/>พยากรณ์ย้อนหลัง")]
     R1[("Release db-YYYY-MM<br/>ตารางข้อเท็จจริง")]
     R2[("Release db-history<br/>ข้อมูลย้อนหลังรายปี")]
@@ -63,6 +66,7 @@ flowchart LR
     D5 --> R2
     D7 --> R3
     D8 --> R1
+    D9 --> R4
     R1 --> D6 --> R1
   end
 
@@ -78,6 +82,7 @@ flowchart LR
   S3 --> D4
   S9 & S10 --> D5
   S11 --> D7
+  S13 --> D9
   S12 --> D8
   C2 --> D2
   R0 & R1 & R2 & R3 --> U1 --> U2
@@ -90,10 +95,15 @@ flowchart LR
 | พยากรณ์กริด | 09:20 และ 21:20 UTC | GRIB ของ ECMWF/NOAA | `forecast_grid`, `run` | `python -m wxdb grid` |
 | พยากรณ์ ณ สถานีอุตุนิยมวิทยาทุกแห่ง (จุดตรวจทั่วประเทศ) | ทุก 3 ชม. (01, 04, 07, … น.) ใน collect.yml | Open-Meteo (อุณหภูมิและฝน ทุกแบบจำลอง) | branch `data` → `forecast_point` (ผ่าน etl, site_id = tmd:<รหัส>) | `weather_verify.collect_national` (สั่งดึงเพิ่มพร้อมความชื้นด้วย `python -m wxdb points`) |
 | แปลงคลังรายชั่วโมง (ETL) | 21:20 UTC (วันที่ยังไม่ได้แปลงใน 7 วันล่าสุด) | branch `data` | `observation`, `forecast_point`, `forecast_hii`, `forecast_district`, `verification_pair`, `site`, `run` | `python -m wxdb etl` |
+| โมเดล AI ของ NOAA/CIRA | 09:20 และ 21:20 UTC (≤ 30 นาที/รอบ จนครบ) | AWS Open Data `noaa-oar-mlwp-data` (netCDF, อ่านเฉพาะก้อนที่ใช้) | `forecast_point` (`db-mlwp`) | `python -m wxdb mlwp` |
 | รวมไฟล์รายเดือน | วันที่ 3 ของเดือน | ไฟล์รายวันของเดือนก่อน | `<table>__YYYY-MM.parquet` | `python -m wxdb pack` |
 | ค่าตรวจวัดย้อนหลัง | วันที่ 3 ของเดือน (ปีปัจจุบัน) | NOAA GHCNh | `observation` (`db-history`) | `python -m wxdb history` |
 | ข้อมูลย้อนหลังเชิงกริด | วันที่ 3 ของเดือน (3 เดือนล่าสุด) | ERA5-Land, CHIRPS | `reanalysis_daily` (`db-history`) | `python -m wxdb reanalysis` |
 | ลดขนาดคลังระยะสั้น | วันที่ 3 ของเดือน | branch `data` | ลบ `runs/` ที่เก่ากว่า 35 วันและแปลงแล้ว แล้วยุบประวัติเหลือ commit เดียว | `python -m wxdb prune`, `scripts/squash_data.sh` |
+
+โมเดล AI ที่ NOAA/CIRA รัน (release `db-mlwp`, ไฟล์ `forecast_point__mlwp_<model>_<YYYY-MM>.parquet`): `pangu_*`, `graphcast_*`, `fourcastnet2_*`, `aurora_*`  
+โดย `_gfs` / `_ifs` คือเริ่มจากข้อมูลตั้งต้นของ GFS / IFS · รอบ 00 UTC ล่วงหน้า 6–168 ชม. ทุก 6 ชม. · จุดกริด 0.25° ที่ใกล้สถานีกรมอุตุฯ ที่สุด ·  
+`t2m` ทุกโมเดล, `precip` เฉพาะ GraphCast และเป็น**ฝนสะสม 6 ชม.** ที่สิ้นสุด `valid_time` (ไม่ใช่รายชั่วโมง) · `connect(months=…)` ไม่รวม release นี้ ให้ใช้ `connect(["forecast_point"])`
 
 หลักการ: branch `data` เป็น **คลังระยะสั้น** สำหรับหน้าเว็บและการตรวจสอบรายชั่วโมง ส่วน Releases เป็น **คลังระยะยาว** ที่มีโครงสร้างตาม schema ข้อมูลทุกแถวในคลังระยะยาวเป็น UTC มีหน่วยตามตาราง `variable` และอ้างอิงจุด/แบบจำลองผ่านคีย์
 
@@ -662,6 +672,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `google_weather` | [Google Weather API](https://developers.google.com/maps/documentation/weather) | Google Maps Platform | model_api | ตามเงื่อนไข Google (โควตาฟรี) |
 | `hii_image` | [ThaiWater ภาพพยากรณ์ฝน WRF-ROMS](https://www.thaiwater.net/weather) | สสน. | model_image | เปิดเผย |
 | `ecmwf_opendata` | [ECMWF Open Data](https://data.ecmwf.int/forecasts/) | ECMWF | model_grib | CC BY 4.0 |
+| `noaa_mlwp` | [AI Weather Prediction reforecasts (AWS Open Data: noaa-oar-mlwp-data)](https://registry.opendata.aws/aiwp/) | NOAA GSL / CIRA | model_netcdf | สาธารณสมบัติ (US Gov) |
 | `noaa_nomads` | [NOAA NOMADS GRIB filter](https://nomads.ncep.noaa.gov/) | NOAA NCEP | model_grib | สาธารณสมบัติ (US Gov) |
 | `era5_land` | [ERA5-Land](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land) | ECMWF / Copernicus Climate Change Service | reanalysis | Copernicus licence (อ้างอิงแหล่งที่มา) |
 | `chirps` | [CHIRPS v2.0](https://www.chc.ucsb.edu/data/chirps) | UCSB Climate Hazards Center | satellite | CC BY 4.0 |

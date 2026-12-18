@@ -4,3 +4,4 @@ duckdb>=1.0
 eccodes>=2.37      # อ่าน GRIB (wheel มี ecCodes ในตัว)
 ecmwf-opendata>=0.3
 tifffile>=2024.1     # อ่าน GeoTIFF ของ CHIRPS (pure Python)
+h5py>=3.10           # อ่าน netCDF4 ของโมเดล AI NOAA/CIRA (wxdb mlwp)

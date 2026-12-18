@@ -5,6 +5,8 @@ import pandas as pd
 
 import weather_core as core
 
+from . import mlwp
+
 SOURCES = [
     # source_id, name, agency, kind, url, license, time_res, notes
     ("tmd", "TMD Weather3Hours / WeatherToday", "กรมอุตุนิยมวิทยา", "station_network",
@@ -38,6 +40,9 @@ SOURCES = [
      "ค่าเป็นช่วงตามแถบสีของภาพ"),
     ("ecmwf_opendata", "ECMWF Open Data", "ECMWF", "model_grib", "https://data.ecmwf.int/forecasts/", "CC BY 4.0",
      "ราย 3 ชม. ถึง 144 ชม. แล้วราย 6 ชม.", "IFS และ AIFS ความละเอียด 0.25°"),
+    ("noaa_mlwp", "AI Weather Prediction reforecasts (AWS Open Data: noaa-oar-mlwp-data)", "NOAA GSL / CIRA", "model_netcdf",
+     "https://registry.opendata.aws/aiwp/", "สาธารณสมบัติ (US Gov)", "รอบ 00/12 UTC ทุก 6 ชม. ถึง 240 ชม.",
+     "Pangu-Weather, GraphCast, FourCastNet v2, Aurora เริ่มจากข้อมูลตั้งต้นของ GFS และ IFS · ระบบเก็บรอบ 00 UTC ถึง 168 ชม."),
     ("noaa_nomads", "NOAA NOMADS GRIB filter", "NOAA NCEP", "model_grib", "https://nomads.ncep.noaa.gov/", "สาธารณสมบัติ (US Gov)",
      "ราย 3 ชม.", "GFS 0.25° ตัดกรอบประเทศไทยที่ฝั่งผู้ให้บริการ"),
     ("era5_land", "ERA5-Land", "ECMWF / Copernicus Climate Change Service", "reanalysis",
@@ -114,6 +119,9 @@ def models():
          "grid_km": 28, "members": 1, "source_id": "openmeteo"},
         {"model_id": "gfs_graphcast025", "name": "NOAA GraphCast", "agency": "NOAA (GraphCast ของ Google DeepMind เริ่มจากข้อมูลตั้งต้นของ GFS)",
          "kind": "det", "physics": "AI/ML", "grid_km": 28, "members": 1, "source_id": "openmeteo"},
+        *[{"model_id": k, "name": f"{mlwp.NAMES[k.rsplit('_', 1)[0]]} ({k.rsplit('_', 1)[1].upper()})",
+           "agency": f"NOAA GSL/CIRA (เริ่มจากข้อมูลตั้งต้นของ {k.rsplit('_', 1)[1].upper()})", "kind": "det", "physics": "AI/ML",
+           "grid_km": 28, "members": 1, "source_id": "noaa_mlwp"} for k in mlwp.MODELS],
         # เลิกใช้แล้ว แต่ยังมีแถวในตารางข้อเท็จจริง
         {"model_id": "ens_icon_seamless", "name": "DWD ICON-EPS", "agency": "DWD", "kind": "ens", "physics": "Physics",
          "grid_km": 28, "members": 40, "source_id": "openmeteo"},
