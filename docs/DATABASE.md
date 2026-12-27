@@ -98,6 +98,7 @@ flowchart LR
 | โมเดล AI ของ NOAA/CIRA | 09:20 และ 21:20 UTC (≤ 30 นาที/รอบ จนครบ) | AWS Open Data `noaa-oar-mlwp-data` (netCDF, อ่านเฉพาะก้อนที่ใช้) | `forecast_point` (`db-mlwp`) | `python -m wxdb mlwp` |
 | รวมไฟล์รายเดือน | วันที่ 3 ของเดือน | ไฟล์รายวันของเดือนก่อน | `<table>__YYYY-MM.parquet` | `python -m wxdb pack` |
 | ค่าตรวจวัดย้อนหลัง | วันที่ 3 ของเดือน (ปีปัจจุบัน) | NOAA GHCNh | `observation` (`db-history`) | `python -m wxdb history` |
+| ค่าตรวจวัดย้อนหลังจาก ThaiWater | 09:20 และ 21:20 UTC (≤ 30 นาที/รอบ จนครบ แล้วเดือนละครั้ง) | ThaiWater (สสน.): ฝนรายวันทุกเครื่อง ~4,800 เครื่อง + อุณหภูมิ ความชื้น ความกดอากาศรายชั่วโมง (สสน. ฝนหลวง กรมอุตุฯ) ก.ค. 2555– | `observation` (`db-history`, `observation__thaiwater_<YYYY-MM>.parquet`, source_id `thaiwater_hist`) | `python -m wxdb twhist` |
 | ข้อมูลย้อนหลังเชิงกริด | วันที่ 3 ของเดือน (3 เดือนล่าสุด) | ERA5-Land, CHIRPS | `reanalysis_daily` (`db-history`) | `python -m wxdb reanalysis` |
 | ลดขนาดคลังระยะสั้น | วันที่ 3 ของเดือน | branch `data` | ลบ `runs/` ที่เก่ากว่า 35 วันและแปลงแล้ว แล้วยุบประวัติเหลือ commit เดียว | `python -m wxdb prune`, `scripts/squash_data.sh` |
 

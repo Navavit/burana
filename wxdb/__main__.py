@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store
+from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store, twhist
 
 
 def _load_dim(name, workdir):
@@ -373,6 +373,43 @@ def cmd_mlwp(a):
     print(f"โมเดล AI ของ NOAA/CIRA: เสร็จ {done} งาน · ค้าง {len(mlwp.todo(man)):,} งาน")
 
 
+def cmd_twhist(a):
+    """ค่าตรวจวัดย้อนหลังจาก ThaiWater (ฝนรายวันทุกเครื่อง + อุณหภูมิ/ความชื้น/ความกดอากาศรายชั่วโมง) → release db-history
+    ทำทีละเดือนจากล่าสุดย้อนหลังจนครบ --minutes นาที แล้วหยุด (รอบถัดไปทำต่อจากที่ค้าง)"""
+    man = store.load_manifest()
+    jobs = twhist.todo(man)
+    if not jobs:
+        print("ThaiWater ย้อนหลัง: ครบทุกเดือนแล้ว")
+        return
+    st = twhist.stations()
+    t_end, done = time.time() + 60 * a.minutes, 0
+    with tempfile.TemporaryDirectory() as d:
+        for month in jobs:
+            if time.time() > t_end:
+                break
+            t0 = time.time()
+            try:
+                df = twhist.month(month, st)
+            except Exception as e:                      # noqa: BLE001 — เดือนที่ค้างกลับมาในรอบถัดไปเอง
+                print(f"⚠️ {month}: {type(e).__name__}: {e} · ข้ามไปรอบถัดไป", flush=True)
+                continue
+            if not len(df):
+                man.setdefault("twhist_unavailable", []).append(month)
+                store.save_manifest(man)
+                print(f"{month}: ไม่มีข้อมูลในคลัง", flush=True)
+                continue
+            path = store.write_parquet(schema.conform(df, "observation"), Path(d) / twhist.name(month), sort=schema.TABLES["observation"]["pk"])
+            store.upload(twhist.RELEASE, [path])
+            store.register(man, twhist.RELEASE, [(path, "observation")])
+            store.save_manifest(man)
+            done += 1
+            print(f"{month}: {len(df):,} แถว · {df.site_id.nunique():,} เครื่อง · "
+                  + " ".join(f"{k} {v:,}" for k, v in df.var_id.value_counts().items()) + f" · {time.time() - t0:.0f} วินาที", flush=True)
+        if done:
+            store.publish_dims({"site": etl.merge_sites(_load_dim("site", d), [twhist.site_rows(st).assign(seen=pd.NaT)])}, d, man)
+    print(f"ThaiWater ย้อนหลัง: เสร็จ {done} เดือน · ค้าง {len(twhist.todo(man)):,} เดือน")
+
+
 def cmd_qc(a):
     """ควบคุมคุณภาพฝนรายวันของโทรมาตร ThaiWater (เทียบสถานีข้างเคียง) → ตาราง observation_qc"""
     now = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
@@ -468,6 +505,9 @@ def main(argv=None):
     ml = s.add_parser("mlwp")
     ml.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มงานใหม่หลังจากนี้ (นาที)")
     ml.set_defaults(fn=cmd_mlwp)
+    tw = s.add_parser("twhist")
+    tw.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
+    tw.set_defaults(fn=cmd_twhist)
     q = s.add_parser("qc")
     q.add_argument("--days", type=int, default=10)
     q.add_argument("--from", dest="start")
