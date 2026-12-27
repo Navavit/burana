@@ -141,7 +141,38 @@ def load_manifest(fresh=None):
     return r.json()
 
 
+LOCK = "locks/wxdb-manifest"   # ref นอก heads/tags: สร้างได้ทีละงาน (คนที่สองได้ 422) และไม่โผล่เป็น branch
+
+
+def _lock(wait_min=10):
+    """ล็อกการเขียน manifest ข้ามเครื่อง/ข้ามงานด้วยการสร้าง git ref (atomic บน GitHub)
+    งานถือล็อกแค่ไม่กี่วินาที ถ้ารอเกิน wait_min นาทีถือว่าล็อกค้าง (งานตายกลางทาง) แล้วยึดต่อ"""
+    sha = json.loads(gh("api", f"repos/{REPO}/commits/main").stdout)["sha"]
+    t0 = time.time()
+    while True:
+        r = gh("api", f"repos/{REPO}/git/refs", "-f", f"ref=refs/{LOCK}", "-f", f"sha={sha}", check=False)
+        if r.returncode == 0:
+            return
+        if "already exists" not in (r.stderr or "") + (r.stdout or ""):
+            raise RuntimeError(f"lock manifest: {(r.stderr or '').strip()[:300]}")
+        if time.time() - t0 > wait_min * 60:
+            gh("api", "-X", "DELETE", f"repos/{REPO}/git/refs/{LOCK}", check=False)
+            t0 = time.time()
+        time.sleep(random.uniform(3, 8))
+
+
 def save_manifest(man):
+    """บันทึก manifest ภายใต้ล็อก เพื่อไม่ให้สองงาน (เช่น เครื่องนี้กับ GitHub) อ่าน-เขียนสลับกันแล้วทับรายการของกัน"""
+    if not (shutil.which("gh") and os.environ.get("WXDB_READONLY") != "1"):
+        return _save_manifest(man)
+    _lock()
+    try:
+        return _save_manifest(man)
+    finally:
+        gh("api", "-X", "DELETE", f"repos/{REPO}/git/refs/{LOCK}", check=False)
+
+
+def _save_manifest(man):
     """บันทึก manifest โดยนำการเปลี่ยนแปลงของรอบนี้ (man["_ops"]) ไปใช้กับฉบับล่าสุดบน release ก่อน
     เพื่อไม่ให้งานที่รันนาน (เช่น ดึงข้อมูลย้อนหลังในเครื่อง) เขียนทับไฟล์ที่งานอื่นลงทะเบียนไว้ระหว่างนั้น
     ถ้าสองงานบันทึกพร้อมกัน (GitHub ตอบ 422) จะอ่านฉบับล่าสุดแล้วลองใหม่ · รายการที่ยังหลุดได้ซ่อมด้วย reconcile()"""
