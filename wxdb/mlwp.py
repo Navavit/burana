@@ -127,7 +127,7 @@ def model_month(model, month, st):
         url, size = files[day]
         try:
             rows = one_run(url, size, variables, ij)
-        except (OSError, KeyError, requests.RequestException) as e:   # ไฟล์เสียหรือขาดตัวแปร: ข้ามวันนั้น
+        except (OSError, KeyError, ValueError, requests.RequestException) as e:   # ไฟล์เสีย (รวม chunk index เกินช่วง) หรือขาดตัวแปร: ข้ามวันนั้น
             print(f"⚠️ {model} {day}: {type(e).__name__}: {e}", flush=True)
             continue
         for r in rows:
