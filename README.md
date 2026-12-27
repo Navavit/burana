@@ -69,7 +69,7 @@ flowchart LR
 | ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง) | วันละ 2 รอบ | `python -m wxdb qc` | ตาราง `observation_qc` |
 | พยากรณ์ย้อนหลัง ณ สถานีกรมอุตุฯ (Open-Meteo Previous Runs, มิ.ย. 2024 – เดือนล่าสุดที่ครบ) | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 2,000 หน่วยโควตา/รอบ) | `python -m wxdb prevruns` | ตาราง `forecast_prevrun` |
 | โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora; เริ่มจาก GFS และ IFS) ณ สถานีกรมอุตุฯ มิ.ย. 2024 – เดือนล่าสุดที่ครบ | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 30 นาที/รอบ) | `python -m wxdb mlwp` | ตาราง `forecast_point` (release `db-mlwp`) |
-| ค่าตรวจวัดย้อนหลังจาก ThaiWater: ฝนรายวันทุกเครื่องวัด และอุณหภูมิ ความชื้น ความกดอากาศรายชั่วโมง ก.ค. 2012 – เดือนล่าสุดที่ครบ | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 30 นาที/รอบ) | `python -m wxdb twhist` | ตาราง `observation` (release `db-history`) |
+| ค่าตรวจวัดย้อนหลังจาก ThaiWater: ฝนรายวัน 4,264 เครื่องวัด (พ.ค. 2014–) และอุณหภูมิ ความชื้น ความกดอากาศรายชั่วโมง 1,623 สถานี (ก.ค. 2012–) ถึงเดือนล่าสุดที่ครบ | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 30 นาที/รอบ) | `python -m wxdb twhist` | ตาราง `observation` (release `db-history`) |
 | ฝนจากดาวเทียม IMERG / GSMaP รายวัน (2000–) | ดึงในเครื่องผู้ดูแล (GEE) | `python -m wxdb reanalysis --source gee --datasets imerg gsmap` | ตาราง `reanalysis_daily` |
 | รวมไฟล์รายเดือนและลดขนาดคลังระยะสั้น | รายเดือน | `python -m wxdb pack`, `prune` | `<table>__YYYY-MM.parquet` |
 | ซ่อม manifest (ไฟล์ที่หลุดจากการบันทึกพร้อมกัน) | วันละครั้ง | `python -m wxdb reconcile` | `manifest.json` |

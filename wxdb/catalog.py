@@ -78,7 +78,7 @@ VARIABLES = [
     ("wind_gust", "ลมกระโชก", "wind speed of gust", "ม./วินาที", "max", "wind_speed_of_gust"),
     ("u10", "ลมองค์ประกอบตะวันออก 10 ม.", "10 m eastward wind", "ม./วินาที", "point", "eastward_wind"),
     ("v10", "ลมองค์ประกอบเหนือ 10 ม.", "10 m northward wind", "ม./วินาที", "point", "northward_wind"),
-    ("pres", "ความกดอากาศ (ตามที่หน่วยงานรายงาน)", "air pressure (as reported)", "hPa", "point", "air_pressure"),
+    ("pres", "ความกดอากาศที่ระดับสถานี", "station-level air pressure", "hPa", "point", "surface_air_pressure"),
     ("mslp", "ความกดอากาศระดับน้ำทะเล", "mean sea level pressure", "hPa", "point", "air_pressure_at_mean_sea_level"),
     ("visibility", "ทัศนวิสัย", "visibility", "กม.", "point", "visibility_in_air"),
     ("tcc", "เมฆปกคลุมทั้งหมด", "total cloud cover", "%", "point", "cloud_area_fraction"),
