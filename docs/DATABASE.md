@@ -604,9 +604,9 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `var_id` | ข้อความ | ตัวแปร |
 | `period_h` | จำนวนเต็ม | ช่วงสะสม (ชม.) |
 | `source_id` | ข้อความ | แหล่งข้อมูลของค่าตรวจวัด |
-| `flag` | ข้อความ | range | stuck | isolated_high | false_zero |
+| `flag` | ข้อความ | range | stuck | isolated_high | false_zero | spike | buddy |
 | `value` | ทศนิยม 32 บิต | ค่าที่ถูกตั้งธง |
-| `ref` | ทศนิยม 32 บิต | ค่าอ้างอิง (มัธยฐานของสถานีข้างเคียง) |
+| `ref` | ทศนิยม 32 บิต | ค่าอ้างอิง (มัธยฐานของสถานีข้างเคียง · spike: ค่าเฉลี่ยก่อน-หลัง · buddy: ค่าที่คาดจากสถานีข้างเคียง) |
 | `n_ref` | จำนวนเต็ม | จำนวนสถานีข้างเคียงที่ใช้ |
 
 #### `reanalysis_daily`
@@ -644,6 +644,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `wind_gust` | ลมกระโชก | ม./วินาที | max |
 | `u10` | ลมองค์ประกอบตะวันออก 10 ม. | ม./วินาที | point |
 | `v10` | ลมองค์ประกอบเหนือ 10 ม. | ม./วินาที | point |
+| `pres` | ความกดอากาศที่ระดับสถานี | hPa | point |
 | `mslp` | ความกดอากาศระดับน้ำทะเล | hPa | point |
 | `visibility` | ทัศนวิสัย | กม. | point |
 | `tcc` | เมฆปกคลุมทั้งหมด | % | point |
@@ -667,6 +668,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `pfal_sis_ku` | เซนเซอร์ภายนอกอาคาร PFAL SIS KU (มก. บางเขน) | PFAL SIS KU (เซนเซอร์ของผู้ใช้) | private_sensor | ใช้ภายในโครงการ (ได้รับอนุญาตจากเจ้าของเซนเซอร์) |
 | `iem_metar` | [METAR สนามบินในประเทศไทย (Iowa Environmental Mesonet)](https://mesonet.agron.iastate.edu/request/download.phtml?network=TH__ASOS) | Iowa State University (จากรายงานของ บวท./กรมอุตุนิยมวิทยา) | station_network | เปิดเผย (อ้างอิง IEM) |
 | `noaa_gsod` | [NOAA Global Surface Summary of the Day (GSOD)](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00516) | NOAA NCEI | station_network | สาธารณสมบัติ (US Gov) |
+| `thaiwater_hist` | [ThaiWater ย้อนหลัง (คลังข้อมูลน้ำแห่งชาติ)](https://www.thaiwater.net/) | สถาบันสารสนเทศทรัพยากรน้ำ (สสน.) | station_network | เปิดเผยตามเงื่อนไขของ สสน. |
 | `user` | รายงานฝนจากผู้ใช้ | ผู้ใช้ระบบ (GitHub Issues) | crowd | CC BY 4.0 |
 | `openmeteo` | [Open-Meteo Forecast / Ensemble API](https://open-meteo.com/) | Open-Meteo (รวบรวมจากศูนย์พยากรณ์) | model_api | CC BY 4.0 (ใช้งานไม่เชิงพาณิชย์ ≤ 10,000 คำขอ/วัน) |
 | `tmd_nwp` | [TMD NWP API (WRF)](https://data.tmd.go.th/nwpapi/) | กรมอุตุนิยมวิทยา | model_api | TMD Open Data |

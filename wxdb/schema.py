@@ -189,9 +189,9 @@ TABLES = {
                  ("var_id", pa.string(), "ตัวแปร"),
                  ("period_h", pa.int16(), "ช่วงสะสม (ชม.)"),
                  ("source_id", pa.string(), "แหล่งข้อมูลของค่าตรวจวัด"),
-                 ("flag", pa.string(), "range | stuck | isolated_high | false_zero"),
+                 ("flag", pa.string(), "range | stuck | isolated_high | false_zero | spike | buddy"),
                  ("value", pa.float32(), "ค่าที่ถูกตั้งธง"),
-                 ("ref", pa.float32(), "ค่าอ้างอิง (มัธยฐานของสถานีข้างเคียง)"),
+                 ("ref", pa.float32(), "ค่าอ้างอิง (มัธยฐานของสถานีข้างเคียง · spike: ค่าเฉลี่ยก่อน-หลัง · buddy: ค่าที่คาดจากสถานีข้างเคียง)"),
                  ("n_ref", pa.int16(), "จำนวนสถานีข้างเคียงที่ใช้")]},
     "reanalysis_daily": {
         "kind": "fact", "desc": "ข้อมูลย้อนหลังเชิงกริดรายวัน (วัน UTC) ณ จุดศูนย์กลางเซลล์ th025: ERA5-Land, CHIRPS, IMERG และ GSMaP ตั้งแต่ปี 2000",

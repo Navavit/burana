@@ -24,6 +24,7 @@ MET = {"temperature": "t2m", "humid": "rh2m", "pressure": "pres"}
 MET_AGENCIES = {"สสน.", "พพภ", "อต."}                    # หน่วยงานที่มีค่าอุณหภูมิ (สุ่มตรวจ ธ.ค. 2569: หน่วยงานอื่นไม่มี)
 TZ = pd.Timedelta(hours=7)
 WORKERS = 4                                             # ไม่ยิงถี่เกินไปกับบริการของรัฐ
+MISSING = 999999                         # ค่าที่ ThaiWater ใช้แทน "ไม่มีข้อมูล"
 MAX_FAIL = 0.05                                         # คำขอล้มเกินสัดส่วนนี้ = ไม่บันทึกเดือนนั้น (รอบหน้าทำใหม่)
 S = requests.Session()
 S.headers["User-Agent"] = "burana"
@@ -37,6 +38,10 @@ def months(now=None):
 
 def name(month):
     return f"observation__thaiwater_{month}.parquet"
+
+
+def qc_name(month):
+    return f"observation_qc__thaiwater_{month}.parquet"
 
 
 def todo(man):
@@ -71,7 +76,7 @@ def _rain(sid, month):
     p = pd.Period(month)
     rows = _get("rain_monthly_graph", {"station_id": sid, "station_type": "tele_station", "month": p.month, "year": p.year})
     return [(sid, pd.Timestamp(x["rainfall_datetime"]) + pd.Timedelta(days=1, hours=7) - TZ, "precip", 24, x["rainfall_value"])
-            for x in rows if x.get("rainfall_value") is not None]
+            for x in rows if x.get("rainfall_value") is not None and x["rainfall_value"] < MISSING]
 
 
 def _met(sid, service, month):
@@ -81,7 +86,7 @@ def _met(sid, service, month):
     out = []
     for x in rows:
         t = pd.Timestamp(x["datetime"])
-        if x.get("value") is not None and t < end:
+        if x.get("value") is not None and x["value"] < MISSING and t < end:
             out.append((sid, t - TZ, MET[service], 0, x["value"]))
     return out
 

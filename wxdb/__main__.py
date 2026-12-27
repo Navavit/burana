@@ -9,6 +9,7 @@
   python -m wxdb history --source gsod --years 2000-2025   ค่ารายวันจาก NOAA GSOD (รวมกับสถานีของกรมอุตุนิยมวิทยา)
   python -m wxdb prevruns [--budget 4000]       พยากรณ์ย้อนหลัง (Open-Meteo Previous Runs) ณ สถานีกรมอุตุฯ ทำต่อจากที่ค้าง
   python -m wxdb mlwp [--minutes 40]            โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ทำต่อจากที่ค้าง
+  python -m wxdb twqc [--minutes 40]             QC ค่าตรวจวัด ThaiWater ย้อนหลัง (ฝน อุณหภูมิ ความชื้น ความกดอากาศ)
   python -m wxdb qc [--days 10]                 ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง)
   python -m wxdb reanalysis [--source gee --years 2000-2026]
                                                ERA5-Land และ CHIRPS รายวัน ณ เซลล์ th025 (ค่าเริ่มต้น: ปรับปรุง 3 เดือนล่าสุด)
@@ -26,6 +27,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store, twhist
 
@@ -402,8 +404,10 @@ def cmd_twhist(a):
                 print(f"{month}: ไม่มีข้อมูลในคลัง", flush=True)
                 continue
             path = store.write_parquet(schema.conform(df, "observation"), Path(d) / twhist.name(month), sort=schema.TABLES["observation"]["pk"])
-            store.upload(twhist.RELEASE, [path])
-            store.register(man, twhist.RELEASE, [(path, "observation")])
+            loc = st.assign(site_id="tw:" + st.id.astype(str))[["site_id", "lat", "lon"]]
+            qpath = _twqc_file(df, loc, month, d)
+            store.upload(twhist.RELEASE, [path, qpath])
+            store.register(man, twhist.RELEASE, [(path, "observation"), (qpath, "observation_qc")])
             store.save_manifest(man)
             done += 1
             print(f"{month}: {len(df):,} แถว · {df.site_id.nunique():,} เครื่อง · "
@@ -414,6 +418,52 @@ def cmd_twhist(a):
     if os.environ.get("GITHUB_OUTPUT"):                 # workflow สั่งรอบต่อเฉพาะเมื่อรอบนี้คืบหน้า (กันวนไม่จบ)
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"done={done}\nleft={len(twhist.todo(man))}\n")
+
+
+def _twqc_file(df, loc, month, d):
+    """ธง QC ของค่าตรวจวัด ThaiWater ย้อนหลังหนึ่งเดือน → ไฟล์ observation_qc (เขียนเสมอ แม้ไม่มีธง เพื่อบอกว่าตรวจแล้ว)"""
+    obs = df.merge(loc, on="site_id").dropna(subset=["lat", "lon"])
+    # shortcut: เกณฑ์ stuck ของฝนในวันที่ 1–2 ของเดือนไม่เห็นวันท้ายเดือนก่อน, ถ้าต้องการให้ครบค่อยโหลดเดือนก่อนมาต่อ
+    flags = qc.month_flags(obs, pd.Timestamp(f"{month}-01"))
+    flags = flags.assign(source_id="thaiwater_hist") if len(flags) else pd.DataFrame(columns=[c for c, _, _ in schema.TABLES["observation_qc"]["cols"]])
+    return store.write_parquet(schema.conform(flags, "observation_qc"), Path(d) / twhist.qc_name(month), sort=schema.TABLES["observation_qc"]["pk"])
+
+
+def cmd_twqc(a):
+    """QC ค่าตรวจวัด ThaiWater ย้อนหลังของเดือนที่ยังไม่มีไฟล์ธง (ข้อมูลที่ดึงก่อนมี QC)"""
+    man = store.load_manifest()
+    have = {f["name"] for f in man["files"] if f["release"] == twhist.RELEASE}
+    jobs = [m for m in twhist.months() if twhist.name(m) in have and twhist.qc_name(m) not in have]
+    if a.month:
+        jobs = [m for m in jobs if m in a.month]
+    t_end, done = time.time() + 60 * a.minutes, 0
+    with tempfile.TemporaryDirectory() as d:
+        site = _load_dim("site", d)
+        loc = site[site.site_id.str.startswith("tw:")][["site_id", "lat", "lon"]]
+        for month in jobs:
+            if time.time() > t_end:
+                break
+            t0 = time.time()
+            path = store.download(twhist.RELEASE, twhist.name(month), Path(d) / twhist.name(month))
+            df = pd.read_parquet(path)
+            bad = df.value >= twhist.MISSING                # ไฟล์ที่ดึงก่อนแก้ยังมีค่า "ไม่มีข้อมูล" ปนอยู่: เขียนไฟล์ใหม่โดยตัดออก
+            if bad.any():
+                df = df[~bad]
+                store.write_parquet(schema.conform(df, "observation"), path, sort=schema.TABLES["observation"]["pk"])
+            qpath = _twqc_file(df, loc, month, d)
+            n = pq.read_metadata(qpath).num_rows
+            flags = pd.read_parquet(qpath, columns=["var_id", "flag"])
+            print(f"{month}: ตัดค่าไม่มีข้อมูล {bad.sum():,} · ตั้งธง {n:,} จาก {len(df):,} ค่า ({n / len(df):.2%}) · "
+                  + " ".join(f"{v}/{f} {c:,}" for (v, f), c in flags.value_counts().items()) + f" · {time.time() - t0:.0f} วินาที", flush=True)
+            if a.dry_run:
+                continue
+            files = [(path, "observation")] * bool(bad.any()) + [(qpath, "observation_qc")]
+            store.upload(twhist.RELEASE, [p for p, _ in files])
+            store.register(man, twhist.RELEASE, files)
+            store.save_manifest(man)
+            Path(d, twhist.name(month)).unlink()
+            done += 1
+    print(f"QC ThaiWater ย้อนหลัง: เสร็จ {done} เดือน · ค้าง {len(jobs) - done} เดือน")
 
 
 def cmd_qc(a):
@@ -515,6 +565,11 @@ def main(argv=None):
     tw.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
     tw.add_argument("--oldest", action="store_true", help="เริ่มจากเดือนเก่าสุด (ใช้รันในเครื่องคู่กับ GitHub ที่ทำจากเดือนล่าสุด)")
     tw.set_defaults(fn=cmd_twhist)
+    tq = s.add_parser("twqc")
+    tq.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
+    tq.add_argument("--month", nargs="*", help="เฉพาะเดือนเหล่านี้ เช่น 2024-04")
+    tq.add_argument("--dry-run", action="store_true")
+    tq.set_defaults(fn=cmd_twqc)
     q = s.add_parser("qc")
     q.add_argument("--days", type=int, default=10)
     q.add_argument("--from", dest="start")

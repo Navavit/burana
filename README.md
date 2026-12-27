@@ -67,6 +67,7 @@ flowchart LR
 | พยากรณ์ ณ สถานีอุตุนิยมวิทยาทุกแห่ง (จุดตรวจทั่วประเทศ, อุณหภูมิและฝนของทุกแบบจำลอง) | ทุก 3 ชั่วโมง (01, 04, 07, … น. ตรงรอบวัดของกรมอุตุฯ) | `weather_verify.collect_national` | branch `data` → ตาราง `forecast_point` |
 | ค่าตรวจวัดย้อนหลัง (NOAA GHCNh รายชั่วโมง, GSOD รายวัน) และ ERA5-Land/CHIRPS รายวัน ตั้งแต่ 2000 | รายเดือน | `python -m wxdb history`, `reanalysis` | ตาราง `observation`, `reanalysis_daily` |
 | ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง) | วันละ 2 รอบ | `python -m wxdb qc` | ตาราง `observation_qc` |
+| ควบคุมคุณภาพค่าตรวจวัด ThaiWater ย้อนหลัง (ฝน อุณหภูมิ ความชื้น ความกดอากาศ) | พร้อมกับการดึงแต่ละเดือน | `python -m wxdb twqc` (เดือนที่ดึงก่อนมี QC) | ตาราง `observation_qc` (release `db-history`) |
 | พยากรณ์ย้อนหลัง ณ สถานีกรมอุตุฯ (Open-Meteo Previous Runs, มิ.ย. 2024 – เดือนล่าสุดที่ครบ) | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 2,000 หน่วยโควตา/รอบ) | `python -m wxdb prevruns` | ตาราง `forecast_prevrun` |
 | โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora; เริ่มจาก GFS และ IFS) ณ สถานีกรมอุตุฯ มิ.ย. 2024 – เดือนล่าสุดที่ครบ | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 30 นาที/รอบ) | `python -m wxdb mlwp` | ตาราง `forecast_point` (release `db-mlwp`) |
 | ค่าตรวจวัดย้อนหลังจาก ThaiWater: ฝนรายวัน 4,264 เครื่องวัด (พ.ค. 2014–) และอุณหภูมิ ความชื้น ความกดอากาศรายชั่วโมง 1,623 สถานี (ก.ค. 2012–) ถึงเดือนล่าสุดที่ครบ | วันละ 2 รอบ ทำส่วนที่ขาด (≤ 30 นาที/รอบ) | `python -m wxdb twhist` | ตาราง `observation` (release `db-history`) |
