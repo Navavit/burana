@@ -88,6 +88,15 @@ DATASETS = [
      "storage": "ฐานข้อมูล: release db-history → observation__ghcnh_<ปี>.parquet (source_id = noaa_ghcnh)",
      "use": "อนุกรมเวลาต่อเนื่อง 2543–ปัจจุบัน สำหรับภูมิอากาศวิทยา การทดสอบย้อนหลัง และการปรับแก้ความเอนเอียง",
      "limits": "ใช้เฉพาะค่าที่ผ่านการควบคุมคุณภาพ · NOAA ใช้ GHCNh แทน ISD/GSOD ซึ่งหยุดปรับปรุง ส.ค. 2568 · ปี 2543 มี 46 สถานี (เพิ่มเป็น ~160 สถานีในปัจจุบัน)", "live": "ghcnh"},
+    {"id": "twhist", "group": "hist", "name": "ค่าตรวจวัดย้อนหลังจากคลังข้อมูลน้ำแห่งชาติ ThaiWater",
+     "provider": "สถาบันสารสนเทศทรัพยากรน้ำ (สสน.)", "url": "https://www.thaiwater.net/", "license": "เปิดเผยตามเงื่อนไขของ สสน.",
+     "variables": "ฝนรายวัน (07:00–07:00 น.) ทุกเครื่องวัด · อุณหภูมิ ความชื้นสัมพัทธ์ ความกดอากาศรายชั่วโมง (สสน. ฝนหลวง กรมอุตุฯ)",
+     "spatial": "โทรมาตรทุกหน่วยงาน ~4,800 เครื่อง (อุณหภูมิ ~1,600 เครื่อง) · จุดเดียวกับโทรมาตรที่เก็บรายวัน (tw:<id>)",
+     "native": "รายวันและรายชั่วโมง (กรมอุตุฯ ราย 3 ชม.)",
+     "update": "วันละ 2 รอบ ทีละเดือนจนครบ แล้วเดือนละครั้ง", "latency": "เดือนล่าสุดที่ครบ",
+     "storage": "ฐานข้อมูล: release db-history → observation__thaiwater_<YYYY-MM>.parquet (source_id = thaiwater_hist)",
+     "use": "อุณหภูมิอากาศหนาแน่นในเมืองย้อนหลังถึง 2555 · ฝนรายวันของทุกหน่วยงานสำหรับช่วงที่ GSOD หยุดปรับปรุง",
+     "limits": "มีเฉพาะเครื่องที่ยังรายงานอยู่ · ความกดอากาศเก็บตามที่หน่วยงานรายงาน (ยังไม่ยืนยันว่าเป็นค่าที่สถานีหรือระดับน้ำทะเล) · ยังไม่ผ่านการควบคุมคุณภาพ", "live": "twhist"},
     {"id": "gsod", "group": "hist", "name": "ค่าสรุปรายวันย้อนหลัง NOAA GSOD (สถานีกรมอุตุนิยมวิทยา)",
      "provider": "NOAA National Centers for Environmental Information", "url": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00516",
      "license": "สาธารณสมบัติ (U.S. Government)",
@@ -286,6 +295,13 @@ DATASETS_EN = {
               "update": "Monthly (on the 3rd), replacing the current year's file", "use": "Continuous series 2000–present for climatology, back-testing and bias correction",
               "limits": "Only quality-controlled values are used · NOAA replaced ISD/GSOD with GHCNh, which stopped updating in Aug 2025 · 46 stations in 2000 (about 160 today)",
               "source_update": "NCEI updates the yearly files daily", "latency": "~3 days"},
+    "twhist": {"name": "Past measurements from the national water archive ThaiWater", "license": "Open under HII terms",
+               "variables": "Daily rain (07:00–07:00) for every gauge · hourly temperature, relative humidity and pressure (HII, Royal Rainmaking, TMD)",
+               "spatial": "Telemetry of all agencies, about 4,800 gauges (about 1,600 with temperature) · same points as the daily telemetry (tw:<id>)",
+               "native": "Daily and hourly (TMD every 3 h)", "update": "Twice a day, one month at a time until complete, then monthly",
+               "use": "Dense urban air temperature back to 2012 · daily rain from all agencies for the period after GSOD stopped",
+               "limits": "Only gauges still reporting · pressure stored as reported (station or sea level not yet confirmed) · not yet quality-controlled",
+               "source_update": "Hourly", "latency": "Latest complete month"},
     "gsod": {"name": "Past daily summaries, NOAA GSOD (Thai Meteorological Department stations)", "license": "Public domain (U.S. Government)",
              "variables": "Mean/max/min temperature, mean dew point, sea-level pressure, mean wind speed, gusts, visibility, 24-hour rain",
              "spatial": "TMD synoptic stations (stored at the same point as the TMD station: tmd:<WMO>)", "native": "Daily (07:00–07:00)",
@@ -496,6 +512,7 @@ def live_stats(archive, man):
     live["pairs"] = {"first": pairs[0].name[:7] if pairs else None, "files": len(pairs)}
     live["ghcnh"] = {**_span(man, "observation", "db-history", "ghcnh")}
     live["gsod"] = {**_span(man, "observation", "db-history", "gsod")}
+    live["twhist"] = {**_span(man, "observation", "db-history", "thaiwater")}
     live["era5_land"] = {**_span(man, "reanalysis_daily", "db-history", "era5_land")}
     live["chirps"] = {**_span(man, "reanalysis_daily", "db-history", "chirps")}
     live["imerg"] = {**_span(man, "reanalysis_daily", "db-history", "imerg")}
