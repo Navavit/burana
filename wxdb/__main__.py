@@ -9,6 +9,7 @@
   python -m wxdb history --source gsod --years 2000-2025   ค่ารายวันจาก NOAA GSOD (รวมกับสถานีของกรมอุตุนิยมวิทยา)
   python -m wxdb prevruns [--budget 4000]       พยากรณ์ย้อนหลัง (Open-Meteo Previous Runs) ณ สถานีกรมอุตุฯ ทำต่อจากที่ค้าง
   python -m wxdb mlwp [--minutes 40]            โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ทำต่อจากที่ค้าง
+  python -m wxdb inventory                       สรุปค่าตรวจวัดรายแหล่ง × ตัวแปร → db-catalog/inventory.json (หน้าแหล่งข้อมูล)
   python -m wxdb twqc [--minutes 40]             QC ค่าตรวจวัด ThaiWater ย้อนหลัง (ฝน อุณหภูมิ ความชื้น ความกดอากาศ)
   python -m wxdb qc [--days 10]                 ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง)
   python -m wxdb reanalysis [--source gee --years 2000-2026]
@@ -19,6 +20,7 @@
   python -m wxdb status                        สรุปขนาดและช่วงเวลาของแต่ละตาราง
 """
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -466,6 +468,31 @@ def cmd_twqc(a):
     print(f"QC ThaiWater ย้อนหลัง: เสร็จ {done} เดือน · ค้าง {len(jobs) - done} เดือน")
 
 
+def cmd_inventory(a):
+    """สรุปค่าตรวจวัดในฐานข้อมูลรายแหล่ง × ตัวแปร (จำนวนจุด ช่วงเวลา จำนวนค่า ค่าที่ติดธง QC) → db-catalog/inventory.json ให้หน้าเว็บ"""
+    from . import connect
+    with tempfile.TemporaryDirectory() as d:
+        con = connect(tables=["observation", "observation_qc"], cache_dir=d)   # ดาวน์โหลดก่อน: อ่านทั้งตารางจาก URL ช้าและสะดุดเมื่อไฟล์ถูกแทนที่
+        inv = con.sql("""
+            WITH o AS (SELECT source_id, var_id, period_h, count(DISTINCT site_id) AS sites, min(time) AS t0, max(time) AS t1, count(*) AS n
+                       FROM observation GROUP BY ALL),
+                 q AS (SELECT source_id, var_id, period_h, count(DISTINCT (site_id, time)) AS flagged FROM observation_qc GROUP BY ALL)
+            SELECT o.*, coalesce(q.flagged, 0) AS flagged FROM o LEFT JOIN q USING (source_id, var_id, period_h)
+            ORDER BY source_id, var_id, period_h""").df()
+        src = {r[0]: r[1:3] for r in catalog.SOURCES}
+        var = {r[0]: r[1:4] for r in catalog.VARIABLES}
+        rows = [{"source_id": r.source_id, "source": src.get(r.source_id, (r.source_id, ""))[0], "agency": src.get(r.source_id, ("", ""))[1],
+                 "var_id": r.var_id, "var_th": var.get(r.var_id, (r.var_id,) * 3)[0], "var_en": var.get(r.var_id, (r.var_id,) * 3)[1],
+                 "unit": var.get(r.var_id, ("", "", ""))[2], "period_h": int(r.period_h), "sites": int(r.sites),
+                 "from": f"{r.t0:%Y-%m-%d}", "to": f"{r.t1:%Y-%m-%d}", "values": int(r.n), "flagged": int(r.flagged)} for r in inv.itertuples()]
+        p = Path(d) / "inventory.json"
+        p.write_text(json.dumps({"generated": pd.Timestamp.now("UTC").strftime("%Y-%m-%dT%H:%MZ"), "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+        for r in rows:
+            print(f"{r['source_id']:16} {r['var_id']:8} {r['period_h']:>3}h {r['sites']:>6,} จุด {r['from']} – {r['to']} {r['values']:>13,} ค่า · ธง {r['flagged']:,}")
+        if not a.dry_run:
+            store.upload(store.CATALOG_TAG, [p])
+
+
 def cmd_qc(a):
     """ควบคุมคุณภาพฝนรายวันของโทรมาตร ThaiWater (เทียบสถานีข้างเคียง) → ตาราง observation_qc"""
     now = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
@@ -565,6 +592,9 @@ def main(argv=None):
     tw.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
     tw.add_argument("--oldest", action="store_true", help="เริ่มจากเดือนเก่าสุด (ใช้รันในเครื่องคู่กับ GitHub ที่ทำจากเดือนล่าสุด)")
     tw.set_defaults(fn=cmd_twhist)
+    iv = s.add_parser("inventory")
+    iv.add_argument("--dry-run", action="store_true")
+    iv.set_defaults(fn=cmd_inventory)
     tq = s.add_parser("twqc")
     tq.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
     tq.add_argument("--month", nargs="*", help="เฉพาะเดือนเหล่านี้ เช่น 2024-04")

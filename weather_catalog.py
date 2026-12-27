@@ -96,7 +96,7 @@ DATASETS = [
      "update": "วันละ 2 รอบ ทีละเดือนจนครบ แล้วเดือนละครั้ง", "latency": "เดือนล่าสุดที่ครบ",
      "storage": "ฐานข้อมูล: release db-history → observation__thaiwater_<YYYY-MM>.parquet (source_id = thaiwater_hist)",
      "use": "อุณหภูมิ ความชื้น ความกดอากาศรายชั่วโมงตั้งแต่ ก.ค. 2555 · ฝนรายวันตั้งแต่ พ.ค. 2557 (ครบทุกหน่วยงานตั้งแต่ 2558) · รวม ~233 ล้านค่า · อุณหภูมิอากาศหนาแน่นในเมือง · ฝนรายวันของทุกหน่วยงานสำหรับช่วงที่ GSOD หยุดปรับปรุง",
-     "limits": "มีเฉพาะเครื่องที่ยังรายงานอยู่ · ความกดอากาศเป็นค่าที่ระดับสถานี (ไม่ได้ปรับเป็นระดับน้ำทะเล สถานีบนดอยต่ำถึง ~840 hPa) · ค่า "ไม่มีข้อมูล" (999999) ถูกตัดออก · ตั้งธงคุณภาพในตาราง observation_qc (ฝน: range, stuck, isolated_high, false_zero · รายชั่วโมง: range, spike, stuck, buddy) ไม่ลบค่า", "live": "twhist"},
+     "limits": "มีเฉพาะเครื่องที่ยังรายงานอยู่ · ความกดอากาศเป็นค่าที่ระดับสถานี (ไม่ได้ปรับเป็นระดับน้ำทะเล สถานีบนดอยต่ำถึง ~840 hPa) · ค่า “ไม่มีข้อมูล” (999999) ถูกตัดออก · ตั้งธงคุณภาพในตาราง observation_qc (ฝน: range, stuck, isolated_high, false_zero · รายชั่วโมง: range, spike, stuck, buddy) ไม่ลบค่า", "live": "twhist"},
     {"id": "gsod", "group": "hist", "name": "ค่าสรุปรายวันย้อนหลัง NOAA GSOD (สถานีกรมอุตุนิยมวิทยา)",
      "provider": "NOAA National Centers for Environmental Information", "url": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00516",
      "license": "สาธารณสมบัติ (U.S. Government)",
@@ -300,7 +300,7 @@ DATASETS_EN = {
                "spatial": "Telemetry of all agencies, 4,264 gauges with data (1,623 with temperature/humidity, 1,617 with pressure) · same points as the daily telemetry (tw:<id>)",
                "native": "Daily and hourly (TMD every 3 h)", "update": "Twice a day, one month at a time until complete, then monthly",
                "use": "Hourly temperature, humidity and pressure from July 2012 · daily rain from May 2014 (all agencies from 2015) · about 233 million values · dense urban air temperature · daily rain from all agencies for the period after GSOD stopped",
-               "limits": "Only gauges still reporting · pressure is at station level (not reduced to sea level; mountain stations read as low as about 840 hPa) · "no data" values (999999) removed · quality flags in table observation_qc (rain: range, stuck, isolated_high, false_zero · hourly: range, spike, stuck, buddy), values are kept",
+               "limits": "Only gauges still reporting · pressure is at station level (not reduced to sea level; mountain stations read as low as about 840 hPa) · “no data” values (999999) removed · quality flags in table observation_qc (rain: range, stuck, isolated_high, false_zero · hourly: range, spike, stuck, buddy), values are kept",
                "source_update": "Hourly", "latency": "Latest complete month"},
     "gsod": {"name": "Past daily summaries, NOAA GSOD (Thai Meteorological Department stations)", "license": "Public domain (U.S. Government)",
              "variables": "Mean/max/min temperature, mean dew point, sea-level pressure, mean wind speed, gusts, visibility, 24-hour rain",
@@ -574,6 +574,19 @@ def _sensors():
     return sensor.SENSORS
 
 
+def _inventory():
+    """สรุปค่าตรวจวัดรายแหล่ง × ตัวแปร (python -m wxdb inventory สร้างไว้ใน db-catalog)"""
+    try:
+        import requests
+        repo = os.environ.get("GITHUB_REPOSITORY", "Navavit/burana")
+        r = requests.get(f"https://github.com/{repo}/releases/download/db-catalog/inventory.json", timeout=60)
+        r.raise_for_status()
+        return r.json()
+    except Exception as e:                              # noqa: BLE001 — ยังไม่มีไฟล์: หน้าเว็บซ่อนตาราง
+        print(f"⚠️ แค็ตตาล็อก inventory: {e}")
+        return {}
+
+
 def build(archive, site_dir):
     man = _manifest()
     live, pts = live_stats(archive, man)
@@ -584,6 +597,7 @@ def build(archive, site_dir):
         "generated": pd.Timestamp.now(tz="Asia/Bangkok").isoformat(timespec="minutes"),
         "datasets": [{**d, "source_update": SOURCE_UPDATE.get(d["id"], ("", ""))[0], "latency": SOURCE_UPDATE.get(d["id"], ("", d.get("latency", "")))[1],
                       "en": DATASETS_EN.get(d["id"], {}), "stats": live.get(d["live"], {}) if d["live"] else {}} for d in DATASETS],
+        "inventory": _inventory(),
         "model_runs": model_meta(),
         "schedule": [{"when": w, "workflow": f, "what": x} for w, f, x in SCHEDULE],
         "database": {"generated": man.get("generated"), "base_url": man.get("base_url"),

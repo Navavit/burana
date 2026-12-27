@@ -122,6 +122,7 @@ async function main() {
           el("td", { class: "cnt" }, coverage(d)), el("td", { class: "cnt" }, period(d)), ...V.cols.map(([, fn]) => el("td", {}, fn(d)))))))));
   };
   renderTable();
+  renderInventory(C.inventory);
   // ③ แบบจำลอง
   const M = C.model_runs || [];
   $("models-table").replaceChildren(el("table", { class: "d-table" },
@@ -138,6 +139,28 @@ async function main() {
       el("td", {}, m.stale ? T("⚠️ หยุดอัปเดต", "⚠️ stopped updating") : m.source === "metadata" ? T("✓ ปกติ", "✓ normal")
         : EN && String(m.source || "").startsWith("ประมาณ") ? "estimated (no metadata)" : m.source || "–"))))));
   initMap(C);
+}
+
+// ตารางค่าตรวจวัดรายแหล่ง × ตัวแปร (inventory.json จาก python -m wxdb inventory)
+function renderInventory(inv) {
+  const rows = inv?.rows || [];
+  if (!rows.length) { $("inv").hidden = true; return; }
+  const per = (h) => (h ? T(`สะสม ${h} ชม.`, `${h} h total`) : T("ค่า ณ เวลา", "instant"));
+  const srcs = [...new Set(rows.map((r) => r.source_id))];
+  const total = rows.reduce((a, r) => a + r.values, 0);
+  $("inv-note").textContent = T(`นับจากข้อมูลจริงในฐานข้อมูล (สรุปเมื่อ ${dt(inv.generated.slice(0, 10))}) · รวม ${num(total)} ค่า จาก ${srcs.length} แหล่ง · "จุด" = สถานี เครื่องวัด หรือสนามบินที่มีค่าของตัวแปรนั้น · ติดธง QC = ค่าที่ถูกตั้งธงในตาราง observation_qc (ไม่ถูกลบ)`,
+    `Counted from the real data in the database (summarised ${dt(inv.generated.slice(0, 10))}) · ${num(total)} values from ${srcs.length} sources in total · "points" = stations, gauges or airports with values of that variable · QC flagged = values flagged in table observation_qc (not removed)`);
+  $("inv-table").replaceChildren(el("table", { class: "d-table" },
+    el("thead", {}, el("tr", {}, ...[T("แหล่งข้อมูล", "Source"), T("ตัวแปร", "Variable"), T("หน่วย", "Unit"), T("ช่วงของค่า", "Period of value"),
+      T("จำนวนจุด", "Points"), T("ช่วงเวลา", "Time span"), T("จำนวนค่า", "Values"), T("ติดธง QC", "QC flagged")].map((h) => el("th", {}, h)))),
+    ...srcs.map((sid) => {
+      const rs = rows.filter((r) => r.source_id === sid);
+      return el("tbody", {}, rs.map((r, i) => el("tr", {},
+        i ? null : el("td", { rowspan: String(rs.length) }, el("b", {}, r.source), r.agency ? el("div", { class: "muted" }, tx(r.agency)) : null),
+        el("td", {}, EN ? r.var_en : r.var_th, el("div", { class: "muted" }, el("code", {}, r.var_id))), el("td", {}, r.unit || "–"), el("td", {}, per(r.period_h)),
+        el("td", { class: "num" }, num(r.sites)), el("td", { class: "cnt" }, `${dt(r.from)} → ${dt(r.to)}`), el("td", { class: "num" }, num(r.values)),
+        el("td", { class: "num" }, r.flagged ? `${num(r.flagged)} (${num((100 * r.flagged) / r.values, 2)}%)` : "–"))));
+    })));
 }
 
 async function initMap(C) {
