@@ -18,6 +18,7 @@
   python -m wxdb status                        สรุปขนาดและช่วงเวลาของแต่ละตาราง
 """
 import argparse
+import os
 import shutil
 import sys
 import tempfile
@@ -408,6 +409,9 @@ def cmd_twhist(a):
         if done:
             store.publish_dims({"site": etl.merge_sites(_load_dim("site", d), [twhist.site_rows(st).assign(seen=pd.NaT)])}, d, man)
     print(f"ThaiWater ย้อนหลัง: เสร็จ {done} เดือน · ค้าง {len(twhist.todo(man)):,} เดือน")
+    if os.environ.get("GITHUB_OUTPUT"):                 # workflow สั่งรอบต่อเฉพาะเมื่อรอบนี้คืบหน้า (กันวนไม่จบ)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"done={done}\nleft={len(twhist.todo(man))}\n")
 
 
 def cmd_qc(a):

@@ -39,6 +39,7 @@ on:
 
 permissions:
   contents: write
+  actions: write                  # twhist สั่งรอบต่อไปเองจนครบ
 
 concurrency:
   group: wxdb                     # งานฐานข้อมูลรันทีละงาน (แก้ manifest ร่วมกัน)
@@ -52,7 +53,7 @@ jobs:
   daily:
     if: contains(fromJSON('["daily","grid","points","etl","qc","prevruns","mlwp","twhist","sensor","catalog"]'), github.event_name == 'schedule' && (github.event.schedule == '40 2 3 * *' && 'monthly' || 'daily') || inputs.task)
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.task == 'twhist' && 350 || 120 }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -104,8 +105,13 @@ jobs:
         run: python -m wxdb mlwp --minutes 30 ${{ env.WXDB_TASK == 'mlwp' && inputs.args || '' }}
 
       - name: ค่าตรวจวัดย้อนหลังจาก ThaiWater
+        id: twhist
         if: ${{ !cancelled() && (env.WXDB_TASK == 'daily' || env.WXDB_TASK == 'twhist') }}
-        run: python -m wxdb twhist --minutes 30 ${{ env.WXDB_TASK == 'twhist' && inputs.args || '' }}
+        run: python -m wxdb twhist --minutes ${{ env.WXDB_TASK == 'twhist' && 300 || 30 }} ${{ env.WXDB_TASK == 'twhist' && inputs.args || '' }}
+
+      - name: สั่งรอบถัดไปของ ThaiWater ย้อนหลัง (จนครบทุกเดือน)
+        if: ${{ success() && env.WXDB_TASK == 'twhist' && steps.twhist.outputs.done != '0' && steps.twhist.outputs.left != '0' }}
+        run: gh workflow run database.yml -f task=twhist
 
       - name: รวมไฟล์รายวันของเดือนปัจจุบัน (ตัดแถวซ้ำข้ามไฟล์)
         if: ${{ !cancelled() && (env.WXDB_TASK == 'daily') }}
