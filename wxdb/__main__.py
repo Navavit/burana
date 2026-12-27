@@ -378,7 +378,7 @@ def cmd_twhist(a):
     """ค่าตรวจวัดย้อนหลังจาก ThaiWater (ฝนรายวันทุกเครื่อง + อุณหภูมิ/ความชื้น/ความกดอากาศรายชั่วโมง) → release db-history
     ทำทีละเดือนจากล่าสุดย้อนหลังจนครบ --minutes นาที แล้วหยุด (รอบถัดไปทำต่อจากที่ค้าง)"""
     man = store.load_manifest()
-    jobs = twhist.todo(man)
+    jobs = twhist.todo(man)[::-1] if a.oldest else twhist.todo(man)
     if not jobs:
         print("ThaiWater ย้อนหลัง: ครบทุกเดือนแล้ว")
         return
@@ -388,6 +388,8 @@ def cmd_twhist(a):
         for month in jobs:
             if time.time() > t_end:
                 break
+            if month not in twhist.todo(man):           # อีกงาน (เช่น GitHub กับเครื่องในเครื่อง) ทำเดือนนี้ไปแล้ว
+                continue
             t0 = time.time()
             try:
                 df = twhist.month(month, st)
@@ -511,6 +513,7 @@ def main(argv=None):
     ml.set_defaults(fn=cmd_mlwp)
     tw = s.add_parser("twhist")
     tw.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
+    tw.add_argument("--oldest", action="store_true", help="เริ่มจากเดือนเก่าสุด (ใช้รันในเครื่องคู่กับ GitHub ที่ทำจากเดือนล่าสุด)")
     tw.set_defaults(fn=cmd_twhist)
     q = s.add_parser("qc")
     q.add_argument("--days", type=int, default=10)
