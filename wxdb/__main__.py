@@ -246,6 +246,32 @@ def _write_reanalysis(jobs, man, d, replace):
         print(f"{name}: {len(new):,} แถว · {path.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
+def _tw_final(df, month, man):
+    """ตัดฝนรายวันชั่วคราวของ ThaiWater ในเดือนที่มีค่าจากคลัง (twhist) แล้ว — ใช้ได้กับ observation และ observation_qc"""
+    if not any(f["release"] == twhist.RELEASE and f["name"] == twhist.name(month) for f in man["files"]):
+        return df
+    return df[~((df.source_id == "thaiwater") & (df.var_id == "precip") & (df.period_h == 24))]
+
+
+def _tw_dedupe(month, man, d):
+    """หลังได้ค่าจากคลังของเดือนนั้น: เขียนไฟล์รายเดือนของ db-<เดือน> ใหม่โดยตัดฝนรายวันชั่วคราวออก
+    (ไฟล์รายวันที่ยังไม่รวม ถูกตัดตอน pack)"""
+    tag = f"db-{month}"
+    have = {f["name"] for f in man["files"] if f["release"] == tag}
+    for table in ("observation", "observation_qc"):
+        n = f"{table}__{month}.parquet"
+        if n not in have:
+            continue
+        df = pd.read_parquet(store.download(tag, n, Path(d) / tag / n))
+        out = _tw_final(df, month, man)
+        if len(out) < len(df):
+            path = store.write_parquet(schema.conform(out, table), Path(d) / tag / "out" / n, sort=schema.TABLES[table]["pk"])
+            store.upload(tag, [path])
+            store.register(man, tag, [(path, table)])
+            store.save_manifest(man)
+            print(f"{tag}/{n}: ตัดฝนรายวันชั่วคราว {len(df) - len(out):,} แถว (ใช้ค่าจากคลังแทน)", flush=True)
+
+
 def cmd_pack(a):
     now = pd.Timestamp.now(tz="UTC").tz_localize(None)
     if a.current:                                       # รวมเดือนปัจจุบัน (รายวัน) — ตัดแถวซ้ำข้ามไฟล์รายวันทันที
@@ -267,6 +293,8 @@ def cmd_pack(a):
             if packed in assets:
                 frames.insert(0, pd.read_parquet(store.download(tag, packed, Path(d) / packed)))
             df = pd.concat(frames, ignore_index=True).drop_duplicates(schema.TABLES[table]["pk"], keep="first")
+            if table in ("observation", "observation_qc"):
+                df = _tw_final(df, month, man)
             path = store.write_parquet(schema.conform(df, table), Path(d) / "out" / packed, sort=schema.TABLES[table]["pk"])
             store.upload(tag, [path])
             store.register(man, tag, [(path, table)], drop_names=daily)
@@ -411,6 +439,7 @@ def cmd_twhist(a):
             store.upload(twhist.RELEASE, [path, qpath])
             store.register(man, twhist.RELEASE, [(path, "observation"), (qpath, "observation_qc")])
             store.save_manifest(man)
+            _tw_dedupe(month, man, d)
             done += 1
             print(f"{month}: {len(df):,} แถว · {df.site_id.nunique():,} เครื่อง · "
                   + " ".join(f"{k} {v:,}" for k, v in df.var_id.value_counts().items()) + f" · {time.time() - t0:.0f} วินาที", flush=True)
@@ -427,7 +456,7 @@ def _twqc_file(df, loc, month, d):
     obs = df.merge(loc, on="site_id").dropna(subset=["lat", "lon"])
     # shortcut: เกณฑ์ stuck ของฝนในวันที่ 1–2 ของเดือนไม่เห็นวันท้ายเดือนก่อน, ถ้าต้องการให้ครบค่อยโหลดเดือนก่อนมาต่อ
     flags = qc.month_flags(obs, pd.Timestamp(f"{month}-01"))
-    flags = flags.assign(source_id="thaiwater_hist") if len(flags) else pd.DataFrame(columns=[c for c, _, _ in schema.TABLES["observation_qc"]["cols"]])
+    flags = flags.assign(source_id="thaiwater") if len(flags) else pd.DataFrame(columns=[c for c, _, _ in schema.TABLES["observation_qc"]["cols"]])
     return store.write_parquet(schema.conform(flags, "observation_qc"), Path(d) / twhist.qc_name(month), sort=schema.TABLES["observation_qc"]["pk"])
 
 

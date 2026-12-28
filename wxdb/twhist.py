@@ -6,7 +6,8 @@
   temperature_graph / humid_graph / pressure_graph  อุณหภูมิ ความชื้นสัมพัทธ์ ความกดอากาศ รายชั่วโมง (เวลาไทย → UTC)
                       มีเฉพาะโทรมาตรของ สสน., ฝนหลวง (พพภ) และกรมอุตุฯ (อต.; ราย 3 ชม.) · เริ่ม ~ก.ค. 2555
 จุด: tw:<id> (ชุดเดียวกับโทรมาตร ThaiWater ที่ระบบเก็บรายวัน) · รายชื่อจากเครื่องที่ยังรายงานอยู่ (เครื่องที่เลิกใช้แล้วไม่ถูกดึง)
-source_id = thaiwater_hist (แยกจาก thaiwater ที่เก็บรายวัน เพื่อไม่ให้แถวซ้ำกันในช่วงที่ทับกัน)
+source_id = thaiwater (แหล่งเดียวกับที่เก็บรายวัน) · ค่าจากคลังเป็นค่าสุดท้าย: เมื่อเดือนใดมีไฟล์นี้แล้ว ฝนรายวันชั่วคราว
+(ที่เก็บรายวันใน db-<YYYY-MM>) ของเดือนนั้นถูกตัดออก (ดู _tw_final ใน __main__) · ฝนรายชั่วโมงชั่วคราวคงไว้เพราะคลังไม่มี
 งานหนึ่งชิ้น = เดือน · ไฟล์: release "db-history" → observation__thaiwater_<YYYY-MM>.parquet
 """
 import time
@@ -112,7 +113,7 @@ def month(month, st):
         print(f"  ⚠️ {month}: คำขอล้ม {len(fails)}/{len(jobs):,} (ข้ามเครื่องเหล่านั้น)", flush=True)
     df = pd.DataFrame(rows, columns=["site_id", "time", "var_id", "period_h", "value"])
     df["site_id"] = "tw:" + df.site_id.astype(str)
-    df["source_id"] = "thaiwater_hist"
+    df["source_id"] = "thaiwater"
     return df.drop_duplicates(["site_id", "time", "var_id", "period_h"])
 
 

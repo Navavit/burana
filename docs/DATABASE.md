@@ -98,7 +98,7 @@ flowchart LR
 | โมเดล AI ของ NOAA/CIRA | 09:20 และ 21:20 UTC (≤ 30 นาที/รอบ จนครบ) | AWS Open Data `noaa-oar-mlwp-data` (netCDF, อ่านเฉพาะก้อนที่ใช้) | `forecast_point` (`db-mlwp`) | `python -m wxdb mlwp` |
 | รวมไฟล์รายเดือน | วันที่ 3 ของเดือน | ไฟล์รายวันของเดือนก่อน | `<table>__YYYY-MM.parquet` | `python -m wxdb pack` |
 | ค่าตรวจวัดย้อนหลัง | วันที่ 3 ของเดือน (ปีปัจจุบัน) | NOAA GHCNh | `observation` (`db-history`) | `python -m wxdb history` |
-| ค่าตรวจวัดย้อนหลังจาก ThaiWater | 09:20 และ 21:20 UTC (≤ 30 นาที/รอบ จนครบ แล้วเดือนละครั้ง) | ThaiWater (สสน.): ฝนรายวัน 4,264 เครื่อง (พ.ค. 2557–) + อุณหภูมิ ความชื้น ความกดอากาศที่ระดับสถานีรายชั่วโมง 1,623 เครื่อง (สสน. ฝนหลวง กรมอุตุฯ, ก.ค. 2555–) · ~221 ล้านค่า | `observation` (`db-history`, `observation__thaiwater_<YYYY-MM>.parquet`, source_id `thaiwater_hist`) | `python -m wxdb twhist` |
+| ค่าสุดท้ายรายเดือนจากคลังของ ThaiWater | 09:20 และ 21:20 UTC (เดือนละครั้งเมื่อครบเดือน) | ThaiWater (สสน.): ฝนรายวัน 4,264 เครื่อง (พ.ค. 2557–) + อุณหภูมิ ความชื้น ความกดอากาศที่ระดับสถานีรายชั่วโมง 1,623 เครื่อง (สสน. ฝนหลวง กรมอุตุฯ, ก.ค. 2555–) · ~221 ล้านค่า | `observation` (`db-history`, `observation__thaiwater_<YYYY-MM>.parquet`, source_id `thaiwater` เดียวกับค่ารายวัน · แทนฝนรายวันชั่วคราวของเดือนนั้น) | `python -m wxdb twhist` |
 | ข้อมูลย้อนหลังเชิงกริด | วันที่ 3 ของเดือน (3 เดือนล่าสุด) | ERA5-Land, CHIRPS | `reanalysis_daily` (`db-history`) | `python -m wxdb reanalysis` |
 | ลดขนาดคลังระยะสั้น | วันที่ 3 ของเดือน | branch `data` | ลบ `runs/` ที่เก่ากว่า 35 วันและแปลงแล้ว แล้วยุบประวัติเหลือ commit เดียว | `python -m wxdb prune`, `scripts/squash_data.sh` |
 
@@ -668,7 +668,6 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `pfal_sis_ku` | เซนเซอร์ภายนอกอาคาร PFAL SIS KU (มก. บางเขน) | PFAL SIS KU (เซนเซอร์ของผู้ใช้) | private_sensor | ใช้ภายในโครงการ (ได้รับอนุญาตจากเจ้าของเซนเซอร์) |
 | `iem_metar` | [METAR สนามบินในประเทศไทย (Iowa Environmental Mesonet)](https://mesonet.agron.iastate.edu/request/download.phtml?network=TH__ASOS) | Iowa State University (จากรายงานของ บวท./กรมอุตุนิยมวิทยา) | station_network | เปิดเผย (อ้างอิง IEM) |
 | `noaa_gsod` | [NOAA Global Surface Summary of the Day (GSOD)](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00516) | NOAA NCEI | station_network | สาธารณสมบัติ (US Gov) |
-| `thaiwater_hist` | [ThaiWater ย้อนหลัง (คลังข้อมูลน้ำแห่งชาติ)](https://www.thaiwater.net/) | สถาบันสารสนเทศทรัพยากรน้ำ (สสน.) | station_network | เปิดเผยตามเงื่อนไขของ สสน. |
 | `user` | รายงานฝนจากผู้ใช้ | ผู้ใช้ระบบ (GitHub Issues) | crowd | CC BY 4.0 |
 | `openmeteo` | [Open-Meteo Forecast / Ensemble API](https://open-meteo.com/) | Open-Meteo (รวบรวมจากศูนย์พยากรณ์) | model_api | CC BY 4.0 (ใช้งานไม่เชิงพาณิชย์ ≤ 10,000 คำขอ/วัน) |
 | `tmd_nwp` | [TMD NWP API (WRF)](https://data.tmd.go.th/nwpapi/) | กรมอุตุนิยมวิทยา | model_api | TMD Open Data |
