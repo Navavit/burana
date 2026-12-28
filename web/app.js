@@ -289,6 +289,11 @@ async function showAbout(on) {
         el("td", {}, m.grid_km ? `~${m.grid_km} ${KM} ` : "", el("small", {}, tx(m.grid) || "")))))));
     $("about-ens").textContent = T("ensemble ที่ใช้: ", "Ensembles used: ") + M.ensembles.map((e) => `${e.name} (${e.members})`).join(", ");
   }
+  // สรุปขนาดข้อมูลจากหน้าแหล่งข้อมูล (data/catalog.json) — ตัวเลขชุดเดียวกับหน้านั้น ไม่เขียนซ้ำในหน้านี้
+  if (!state.catalog) state.catalog = await getJSON("data/catalog.json").catch(() => null);
+  const C = state.catalog, inv = C?.inventory?.rows || [];
+  if (C) $("about-data").textContent = T(`(${num(C.datasets.length)} ชุดข้อมูล` + (inv.length ? ` · ค่าตรวจวัด ${num(Math.round(inv.reduce((a, r) => a + r.values, 0) / 1e6))} ล้านค่า)` : ")"),
+    `(${num(C.datasets.length)} datasets` + (inv.length ? ` · ${num(Math.round(inv.reduce((a, r) => a + r.values, 0) / 1e6))} million measurements)` : ")"));
   const V = state.verify;
   const n = V ? V.sections.reduce((a, x) => a + (x.n_obs || 0), 0) : 0;
   const nm = state.aboutLoc ? state.aboutLoc.models.length : "–", ne = M ? M.ensembles.length : "–";
