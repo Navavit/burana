@@ -29,7 +29,7 @@
 | 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · API ชุดสถานี กทม. (ค่าตรวจวัด + พยากรณ์ย้อนหลัง) สำหรับทดสอบย้อนหลัง — ผ่าน API เท่านั้น | [navavit.github.io/Heat-Safe-BKK](https://navavit.github.io/Heat-Safe-BKK/) · [Navavit/Heat-Safe-BKK](https://github.com/Navavit/Heat-Safe-BKK) |
 | หน้าเว็บ BURANA — พยากรณ์หลายแบบจำลองและความแม่น | ทุกส่วน | [navavit.github.io/burana](https://navavit.github.io/burana/) |
 
-**API** (ไฟล์ JSON บน GitHub Pages ปรับปรุงอัตโนมัติ ไม่ต้องใช้ key · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v1 ทับ):
+**API** (ไฟล์ JSON บน GitHub Pages ปรับปรุงอัตโนมัติ ไม่ต้องใช้ key · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v1 ทับ · ข้อมูลที่เงื่อนไขห้ามเผยแพร่ต่อจะอยู่ใน API แบบจำกัดสิทธิ์ v2 ที่ต้องใช้ token — ออกแบบไว้แล้ว ยังไม่เปิดใช้ [docs/API_RESTRICTED.md](docs/API_RESTRICTED.md)):
 
 | endpoint | เนื้อหา | ความถี่ |
 |---|---|---|
