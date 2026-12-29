@@ -7,6 +7,7 @@
   <meta name="title-en" content="BURANA · API">
   <meta name="description" content="คู่มือ API และฐานข้อมูล wxdb ของ BURANA และแบบฟอร์มขอใช้ API · BURANA API and wxdb database guide, and API access request form">
   <meta name="gateway" content="https://burana-api.navavit.workers.dev">
+  <meta name="requests" content="closed"><!-- open = เปิดรับคำขอผ่านฟอร์ม (ตั้ง REQUESTS_OPEN=1 ที่ gateway ด้วย) -->
   <link rel="icon" href="img/burana.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <style>
@@ -38,9 +39,9 @@
   </header>
 
   <main class="wrap">
-    <p class="lead"><span lang="th">API และฐานข้อมูล wxdb ของ BURANA <b>ต้องใช้ token</b> ซึ่งขอได้โดยไม่มีค่าใช้จ่ายสำหรับงานวิจัย การศึกษา และหน่วยงานรัฐที่ไม่ใช่เชิงพาณิชย์
-      ด้วยแบบฟอร์มด้านล่าง ผู้ดูแลระบบพิจารณาและส่ง token ทางอีเมล</span><span lang="en">The BURANA API and wxdb database <b>require a token</b>, free for non-commercial research, education
-      and public agencies. Request one with the form below; the maintainer reviews it and sends the token by email.</span></p>
+    <p class="lead"><span lang="th">API และฐานข้อมูล wxdb ของ BURANA <b>ต้องใช้ token</b> ·
+      <b>ขณะนี้ปิดรับคำขอชั่วคราว</b> API เปิดให้ใช้เฉพาะแอปพลิเคชัน HEAT-SAFE Bangkok หากสนใจใช้ข้อมูล โปรด<a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">ติดต่อผู้ดูแลระบบ</a></span><span lang="en">The BURANA API and wxdb database <b>require a token</b> ·
+      <b>requests are temporarily closed</b>: the API currently serves only the HEAT-SAFE Bangkok application. If you are interested in the data, please <a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">contact the maintainer</a>.</span></p>
 
     <section id="use">
       <h2><span lang="th">วิธีเรียกใช้</span><span lang="en">How to call it</span></h2>
@@ -76,7 +77,13 @@ python -c "import wxdb; print(wxdb.connect(tables=['site']).sql('SELECT count(*)
 
     <section id="request">
       <h2><span lang="th">ขอใช้ API</span><span lang="en">Request access</span></h2>
-      <form class="req-form" id="req-form">
+      <div class="card" id="req-closed"><p><b><span lang="th">🔧 ปิดรับคำขอชั่วคราว</span><span lang="en">🔧 Requests temporarily closed</span></b></p>
+        <p><span lang="th">ระหว่างปรับปรุงระบบ API เปิดให้ใช้เฉพาะแอปพลิเคชัน <a href="https://navavit.github.io/Heat-Safe-BKK/" target="_blank" rel="noopener">HEAT-SAFE Bangkok</a>
+          หากหน่วยงานของท่านสนใจใช้ข้อมูล โปรดติดต่อ</span><span lang="en">While the system is being improved, the API serves only the <a href="https://navavit.github.io/Heat-Safe-BKK/" target="_blank" rel="noopener">HEAT-SAFE Bangkok</a> application.
+          If your organisation is interested in the data, please contact us via</span>
+          <a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">GitHub Discussions</a>
+          <span lang="th">(ต้องมีบัญชี GitHub · ข้อความเป็นสาธารณะ โปรดอย่าใส่ข้อมูลส่วนตัว)</span><span lang="en">(needs a GitHub account · posts are public, please do not include personal details)</span></p></div>
+      <form class="req-form" id="req-form" hidden>
         <label><span><span lang="th">ชื่อ–นามสกุล</span><span lang="en">Full name</span></span><input name="name" required maxlength="120" autocomplete="name"></label>
         <label><span><span lang="th">หน่วยงาน</span><span lang="en">Organisation</span></span><input name="org" required maxlength="200" autocomplete="organization"></label>
         <label><span><span lang="th">อีเมล (สำหรับส่ง token)</span><span lang="en">Email (to receive the token)</span></span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
@@ -115,6 +122,9 @@ python -c "import wxdb; print(wxdb.connect(tables=['site']).sql('SELECT count(*)
     initLang();
     const GW = document.querySelector('meta[name="gateway"]').content;
     document.querySelectorAll(".gw").forEach(e => { e.textContent = GW; });
+    const OPEN = document.querySelector('meta[name="requests"]').content === "open";
+    document.getElementById("req-form").hidden = !OPEN;
+    document.getElementById("req-closed").hidden = OPEN;
     document.getElementById("req-form").addEventListener("submit", async ev => {
       ev.preventDefault();
       const f = ev.target, msg = document.getElementById("req-msg"), btn = f.querySelector("button");

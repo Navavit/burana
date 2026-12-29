@@ -33,11 +33,12 @@ test("checkRequest", () => {
 });
 
 test("routes", async () => {
-  const env = {KV: kv(), ORIGIN: "https://navavit.github.io"};
+  const env = {KV: kv(), ORIGIN: "https://navavit.github.io", REQUESTS_OPEN: "1"};
   const post = b => worker.fetch(new Request("https://gw/request", {method: "POST", body: JSON.stringify(b)}), env);
   assert.equal((await post({name: "ก", org: "มก.", email: "a@b.co", purpose: "วิจัย", data: "db"})).status, 200);
   assert.equal([...env.KV.m.keys()].filter(k => k.startsWith("req:")).length, 1);
   assert.equal((await post({name: "", org: "", email: "", purpose: "", data: "db"})).status, 400);
+  assert.equal((await worker.fetch(new Request("https://gw/request", {method: "POST", body: "{}"}), {...env, REQUESTS_OPEN: "0"})).status, 503);
   assert.equal((await worker.fetch(req(), env)).status, 401);                       // ไม่มี token → ไม่ไปถึง GitHub
   assert.equal((await worker.fetch(new Request("https://gw/../x"), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://gw/a", {method: "DELETE"}), env)).status, 405);

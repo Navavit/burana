@@ -6,6 +6,7 @@ compatibility_date = "2026-12-01"
 [vars]
 DATA_REPO = "Navavit/burana-data"
 ORIGIN = "https://navavit.github.io"
+REQUESTS_OPEN = "0"                      # "1" = เปิดรับคำขอผ่านฟอร์ม (คู่กับ meta requests ใน web/api.html)
 
 [[kv_namespaces]]
 binding = "KV"

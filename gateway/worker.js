@@ -10,6 +10,7 @@
 //      DATA_REPO "owner/repo" ของ repository ข้อมูล
 //      ORIGIN    หน้าเว็บที่ส่งฟอร์มได้ (CORS) เช่น https://navavit.github.io
 //      RATE      Rate Limiting binding (ถ้ามี) จำกัดความถี่ต่อแอป/ต่อ IP
+//      REQUESTS_OPEN "1" = เปิดรับคำขอผ่านฟอร์ม (ค่าอื่น = ปิดชั่วคราว ตอบ 503)
 
 const J = {"content-type": "application/json; charset=utf-8"};
 const json = (status, body, h = {}) => new Response(JSON.stringify(body), {status, headers: {...J, ...h}});
@@ -51,6 +52,7 @@ export function checkRequest(b) {
 
 async function request(req, env) {
   const cors = {"access-control-allow-origin": env.ORIGIN || "*"};
+  if (env.REQUESTS_OPEN !== "1") return json(503, {error: "ปิดรับคำขอชั่วคราว — โปรดติดต่อผู้ดูแลระบบ"}, cors);
   if (await limited(env, "req:" + (req.headers.get("cf-connecting-ip") || ""))) return json(429, {error: "ส่งถี่เกินไป"}, cors);
   let b;
   try { b = await req.json(); } catch { return json(400, {error: "รูปแบบไม่ถูกต้อง"}, cors); }

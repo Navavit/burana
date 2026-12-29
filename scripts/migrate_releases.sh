@@ -7,9 +7,10 @@ SRC="${1:?ต้นทาง owner/repo}"; DST="${2:?ปลายทาง owner
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 
 for tag in $(gh release list -R "$SRC" --limit 500 --json tagName -q '.[].tagName'); do
-  read -r title pre < <(gh release view "$tag" -R "$SRC" --json name,isPrerelease -q '[.name|gsub(" ";"_"), .isPrerelease]|@tsv')
+  title="$(gh release view "$tag" -R "$SRC" --json name -q .name)"
+  pre="$(gh release view "$tag" -R "$SRC" --json isPrerelease -q .isPrerelease)"
   gh release view "$tag" -R "$DST" >/dev/null 2>&1 || \
-    gh release create "$tag" -R "$DST" --title "${title//_/ }" --notes "คัดลอกจาก $SRC" $([ "$pre" = true ] && echo --prerelease)
+    gh release create "$tag" -R "$DST" --title "$title" --notes "คัดลอกจาก $SRC" $([ "$pre" = true ] && echo --prerelease)
   have="$(gh release view "$tag" -R "$DST" --json assets -q '.assets[].name' | sort)"
   todo="$(comm -23 <(gh release view "$tag" -R "$SRC" --json assets -q '.assets[].name' | sort) <(echo "$have"))"
   n=$(printf '%s' "$todo" | grep -c . || true)

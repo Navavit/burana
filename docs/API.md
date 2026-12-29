@@ -54,6 +54,12 @@ workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release
 7. ตั้งค่าแอป (เช่น HEAT-SAFE, secret ตั้งแล้วในขั้น 5): variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
 8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ): ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
 
+## เปิด/ปิดรับคำขอ
+
+ตอนนี้**ปิดรับคำขอชั่วคราว** (ใช้เฉพาะ HEAT-SAFE) — หน้า `api.html` แสดงข้อความให้ติดต่อผ่าน GitHub Discussions และ gateway ตอบ `/request` ด้วย 503
+เปิดรับเมื่อพร้อม: `<meta name="requests" content="open">` ใน `web/api.html` และ `REQUESTS_OPEN = "1"` ใน `gateway/wrangler.toml` แล้ว deploy ใหม่
+ระหว่างปิด ผู้ดูแลออก token ให้ผู้ที่ติดต่อมาได้เองด้วย `api_admin.py issue`
+
 ## งานประจำของผู้ดูแล
 
 ```
