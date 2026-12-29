@@ -1,6 +1,6 @@
 # API และฐานข้อมูลแบบต้องใช้ token
 
-สถานะ: **เปิดใช้แล้ว 30 ธ.ค. 2569** (ขั้น 1–7) — gateway `https://burana-api.navavit-pon.workers.dev` · HEAT-SAFE และ workflow ใช้ token แล้ว · เหลือขั้น 8 (ระหว่างนี้ API v1 บนหน้าเว็บและ release สาธารณะยังใช้ได้)
+สถานะ: **เปิดใช้แล้ว 30 ธ.ค. 2569** (ขั้น 1–8 · ลบ release สาธารณะ 13 รายการแล้ว · เหลือตั้งวันหมดอายุ token) — gateway `https://burana-api.navavit-pon.workers.dev` · HEAT-SAFE และ workflow ใช้ token แล้ว 
 
 ## ภาพรวม
 
