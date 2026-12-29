@@ -36,7 +36,7 @@ workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release
 2. **ผู้ดูแล** สร้าง fine-grained token 2 ชุด (Settings → Developer settings → Fine-grained tokens)
    - `DATA_TOKEN`: repository `burana-data` → Contents: Read and write · repository `burana` → Actions: Read and write (ให้ twhist สั่งรอบต่อไปได้)
    - `GATEWAY_GH_TOKEN`: repository `burana-data` เท่านั้น → Contents: Read-only
-3. คัดลอกข้อมูล: `scripts/migrate_releases.sh Navavit/burana Navavit/burana-data` (~1.6 GB รันซ้ำได้ ข้ามไฟล์ที่มีแล้ว — ปิด workflow `database.yml` ระหว่างคัดลอกรอบสุดท้าย)
+3. คัดลอกข้อมูล: `scripts/migrate_releases.sh Navavit/burana Navavit/burana-data` (~1.6 GB รันซ้ำได้ ข้ามไฟล์ที่ชื่อและขนาดตรงกันแล้ว) — **คัดลอกครบแล้ว 29 ธ.ค. 2569 (13 release, 1,179 ไฟล์)** · ก่อนขั้น 6 ปิด workflow `database.yml` ชั่วคราวแล้วรันซ้ำอีกรอบ เพื่อเก็บข้อมูลที่เพิ่มหลังจากนั้น
 4. **ผู้ดูแล** สมัคร Cloudflare (แบบฟรี) แล้วในโฟลเดอร์ `gateway/`
    ```
    npx wrangler login

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# คัดลอก release ทั้งหมดของฐานข้อมูลจาก repository สาธารณะไปยัง repository ข้อมูลแบบ private (รันซ้ำได้: ข้ามไฟล์ที่มีแล้ว)
+# คัดลอก release ทั้งหมดของฐานข้อมูลจาก repository สาธารณะไปยัง repository ข้อมูลแบบ private (รันซ้ำได้: ข้ามไฟล์ที่ชื่อและขนาดตรงกันแล้ว)
 #   scripts/migrate_releases.sh Navavit/burana Navavit/burana-data
 # ไม่ลบอะไรจากต้นทาง — การลบ release สาธารณะทำแยกหลังตรวจครบแล้ว (docs/API.md ขั้นปิด)
 set -euo pipefail
@@ -11,16 +11,17 @@ for tag in $(gh release list -R "$SRC" --limit 500 --json tagName -q '.[].tagNam
   pre="$(gh release view "$tag" -R "$SRC" --json isPrerelease -q .isPrerelease)"
   gh release view "$tag" -R "$DST" >/dev/null 2>&1 || \
     gh release create "$tag" -R "$DST" --title "$title" --notes "คัดลอกจาก $SRC" $([ "$pre" = true ] && echo --prerelease)
-  have="$(gh release view "$tag" -R "$DST" --json assets -q '.assets[].name' | sort)"
-  todo="$(comm -23 <(gh release view "$tag" -R "$SRC" --json assets -q '.assets[].name' | sort) <(echo "$have"))"
+  # เทียบชื่อ+ขนาด: ไฟล์ที่ถูกเขียนทับในชื่อเดิม (manifest, ไฟล์รวมรายเดือน) จะถูกคัดลอกใหม่ด้วย
+  have="$(gh release view "$tag" -R "$DST" --json assets -q '.assets[]|"\(.name)\t\(.size)"' | sort)"
+  todo="$(comm -23 <(gh release view "$tag" -R "$SRC" --json assets -q '.assets[]|"\(.name)\t\(.size)"' | sort) <(echo "$have") | cut -f1)"
   n=$(printf '%s' "$todo" | grep -c . || true)
   echo "$tag: ต้องคัดลอก $n ไฟล์"
   [ "$n" -eq 0 ] && continue
-  printf '%s\n' "$todo" | while read -r f; do
-    gh release download "$tag" -R "$SRC" -p "$f" -D "$TMP" --clobber
-    gh release upload "$tag" "$TMP/$f" -R "$DST" --clobber
-    rm -f "${TMP:?}/$f"
-  done
+  # ดาวน์โหลดทั้ง release ในครั้งเดียว (gh โหลดขนานให้) แล้วอัปโหลดเฉพาะที่ขาด ครั้งละ 20 ไฟล์
+  mkdir -p "$TMP/$tag"
+  gh release download "$tag" -R "$SRC" -D "$TMP/$tag" --clobber
+  printf '%s\n' "$todo" | sed "s|^|$TMP/$tag/|" | tr '\n' '\0' | xargs -0 -n 20 gh release upload "$tag" -R "$DST" --clobber
+  rm -rf "${TMP:?}/$tag"
 done
 
 echo "ตรวจจำนวนไฟล์:"
