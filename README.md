@@ -26,7 +26,7 @@
 
 | แอป | ใช้อะไรจาก BURANA | หน้าเว็บ / โค้ด |
 |---|---|---|
-| 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · ค่าตรวจวัดสถานี (wxdb) สำหรับทดสอบย้อนหลัง | [navavit.github.io/heatsafe-app](https://navavit.github.io/heatsafe-app/) · [Navavit/heatsafe-app](https://github.com/Navavit/heatsafe-app) |
+| 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · ค่าตรวจวัดสถานี (wxdb) สำหรับทดสอบย้อนหลัง | [navavit.github.io/Heat-Safe-BKK](https://navavit.github.io/Heat-Safe-BKK/) · [Navavit/Heat-Safe-BKK](https://github.com/Navavit/Heat-Safe-BKK) |
 | หน้าเว็บ BURANA — พยากรณ์หลายแบบจำลองและความแม่น | ทุกส่วน | [navavit.github.io/burana](https://navavit.github.io/burana/) |
 
 **API** (ไฟล์ JSON บน GitHub Pages ปรับปรุงอัตโนมัติ ไม่ต้องใช้ key · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v1 ทับ):

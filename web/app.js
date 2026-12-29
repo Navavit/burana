@@ -33,7 +33,7 @@ const state = { index: null, loc: null, locIdx: 0, highlight: null, param: "tmax
 // เครื่องมือ
 // ---------------------------------------------------------------------------
 // แท็บความร้อนรายเขตเดิม (#heat) ย้ายไปเป็นแอปของตัวเองแล้ว
-if (location.hash === "#heat") location.replace("https://navavit.github.io/heatsafe-app/");
+if (location.hash === "#heat") location.replace("https://navavit.github.io/Heat-Safe-BKK/");
 const $ = (id) => document.getElementById(id);
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
