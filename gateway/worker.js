@@ -9,7 +9,8 @@
 //      GH_TOKEN  secret: fine-grained token อ่าน Contents ของ repository ข้อมูลเท่านั้น
 //      DATA_REPO "owner/repo" ของ repository ข้อมูล
 //      ORIGIN    หน้าเว็บที่ส่งฟอร์มได้ (CORS) เช่น https://navavit.github.io
-//      RATE      Rate Limiting binding (ถ้ามี) จำกัดความถี่ต่อแอป/ต่อ IP
+//      RATE      Rate Limiting binding (ถ้ามี) จำกัดความถี่ของฟอร์มต่อ IP
+//      RATE_DATA Rate Limiting binding ของการอ่านไฟล์ต่อแอป (DuckDB อ่าน Parquet เป็น range หลายร้อยครั้ง)
 //      REQUESTS_OPEN "1" = เปิดรับคำขอผ่านฟอร์ม (ค่าอื่น = ปิดชั่วคราว ตอบ 503)
 
 const J = {"content-type": "application/json; charset=utf-8"};
@@ -31,8 +32,8 @@ export async function authorize(req, env, release) {
   return {app: t.app};
 }
 
-async function limited(env, key) {
-  return env.RATE ? !(await env.RATE.limit({key})).success : false;
+async function limited(env, key, rl = env.RATE) {
+  return rl ? !(await rl.limit({key})).success : false;
 }
 
 // ---------------------------------------------------------------- คำขอใช้ API
@@ -102,7 +103,7 @@ async function signedUrl(env, id) {
 async function file(req, env, release, name) {
   const a = await authorize(req, env, release);
   if (a.error) return json(a.status, {error: a.error});
-  if (await limited(env, "app:" + a.app)) return json(429, {error: "เรียกถี่เกินไป"});
+  if (await limited(env, "app:" + a.app, env.RATE_DATA || env.RATE)) return json(429, {error: "เรียกถี่เกินไป"});
   console.log(JSON.stringify({app: a.app, release, name, range: req.headers.get("range")}));   // บันทึกการใช้งาน
   const id = await assetId(env, release, name);
   if (!id) return json(404, {error: "ไม่พบ"});
