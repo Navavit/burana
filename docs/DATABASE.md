@@ -424,7 +424,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | คอลัมน์ | ชนิด | คำอธิบาย |
 |---|---|---|
 | `site_id` | ข้อความ | รหัสจุด <เครือข่าย>:<รหัสเดิม> เช่น tmd:48455, tw:1, bkkdist:1001 |
-| `network` | ข้อความ | เครือข่าย: tmd | tw | air4thai | ghcnh | user | bkkdist | prov | loc |
+| `network` | ข้อความ | เครือข่าย: tmd | tw | air4thai | ghcnh | user | bkkdist | bkksub | prov | loc |
 | `native_id` | ข้อความ | รหัสจุดของหน่วยงานต้นทาง |
 | `name` | ข้อความ | ชื่อจุด |
 | `province` | ข้อความ | จังหวัด |
@@ -513,7 +513,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | คอลัมน์ | ชนิด | คำอธิบาย |
 |---|---|---|
 | `issued` | เวลา (UTC) | เวลาออกพยากรณ์ (UTC) |
-| `site_id` | ข้อความ | จุดตัวแทนพื้นที่ (bkkdist:<รหัสเขต> หรือ prov:<รหัส ISO 3166-2>) |
+| `site_id` | ข้อความ | จุดตัวแทนพื้นที่ (bkksub:<รหัสแขวง>, bkkdist:<รหัสเขต> ถึง 2026-12 หรือ prov:<รหัส ISO 3166-2>) |
 | `model_id` | ข้อความ | แบบจำลอง |
 | `date` | วันที่ | วันที่ (เวลาไทย) |
 | `lead_day` | จำนวนเต็ม | ระยะล่วงหน้า (วัน) |
@@ -522,7 +522,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `rh_min` | ทศนิยม 32 บิต | ความชื้นสัมพัทธ์ต่ำสุด (%) |
 | `hi_max_raw` | ทศนิยม 32 บิต | ดัชนีความร้อนสูงสุดก่อนปรับแก้ (°C) |
 | `bias` | ทศนิยม 32 บิต | ความเอนเอียงที่ใช้ปรับแก้ (°C) |
-| `hi_max` | ทศนิยม 32 บิต | ดัชนีความร้อนสูงสุดหลังปรับแก้ (°C) |
+| `hi_max` | ทศนิยม 32 บิต | ดัชนีความร้อนสูงสุดหลังปรับแก้ (°C) · เฉพาะ bkkdist รุ่นเดิม |
 | `precip` | ทศนิยม 32 บิต | ฝนรวมรายวัน (มม.) |
 
 #### `observation`
@@ -680,7 +680,7 @@ python scripts/build_db_docs.py                # สร้าง ER และพ
 | `chirps` | [CHIRPS v2.0](https://www.chc.ucsb.edu/data/chirps) | UCSB Climate Hazards Center | satellite | CC BY 4.0 |
 | `imerg` | [NASA GPM IMERG V07 Final](https://gpm.nasa.gov/data/imerg) | NASA Goddard Space Flight Center | satellite | สาธารณสมบัติ (NASA) |
 | `gsmap` | [JAXA GSMaP (v8 operational / v6 reanalysis)](https://sharaku.eorc.jaxa.jp/GSMaP/) | JAXA Earth Observation Research Center | satellite | ใช้ได้โดยอ้างอิงแหล่งที่มา (JAXA) |
-| `heatsafe` | พยากรณ์ภัยความร้อนรายเขต (weather_heatsafe.py) | BURANA | model_api | CC BY 4.0 |
+| `heatsafe` | พยากรณ์ความร้อนรายเขต กทม. รุ่นเดิม (bkkdist) | BURANA | model_api | CC BY 4.0 |
 <!-- DICT_END -->
 
 ## 6. ข้อจำกัดและแผนการพัฒนา

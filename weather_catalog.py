@@ -163,12 +163,12 @@ DATASETS = [
      "spatial": "จุดตัวแทนของ 77 จังหวัด", "native": "รายชั่วโมง → สรุปรายวัน", "update": "ทุก ~6 ชม.", "latency": "ตามรอบแบบจำลอง",
      "storage": "branch data: national/ · ฐานข้อมูล: forecast_district (site_id = prov:<รหัส>)",
      "use": "แท็บ 🇹🇭 ทั่วประเทศ", "limits": "ดัชนีความร้อนยังไม่ปรับแก้ความเอนเอียง", "live": "province_fc"},
-    {"id": "heatsafe", "group": "fc", "name": "พยากรณ์ภัยความร้อนรายเขต กรุงเทพมหานคร",
-     "provider": "Open-Meteo 9 แบบจำลอง + ค่าปรับแก้จากการทดสอบย้อนหลัง (HEAT-SAFE Bangkok)", "url": "", "license": "CC BY 4.0",
-     "variables": "ดัชนีความร้อนสูงสุดรายวัน (ปรับแก้ความเอนเอียง), ระดับเตือนภัยตามเกณฑ์กรุงเทพมหานคร, ความน่าจะเป็นเกินเกณฑ์, อุณหภูมิ, ฝน",
-     "spatial": "จุดตัวแทนของ 50 เขต", "native": "รายชั่วโมง → สรุปรายวัน 7 วัน", "update": "ทุก ~3 ชม.", "latency": "ตามรอบแบบจำลอง",
-     "storage": "branch data: heatsafe/ · ฐานข้อมูล: forecast_district (site_id = bkkdist:<รหัส>)",
-     "use": "แท็บ 🌡️ ภัยความร้อนรายเขต", "limits": "แบบจำลองกริด 9–55 กม. จำแนกความต่างระหว่างเขตได้จำกัด", "live": "heatsafe"},
+    {"id": "bkksub", "group": "fc", "name": "พยากรณ์รายวันต่อแบบจำลอง รายแขวง กรุงเทพมหานคร (API)",
+     "provider": "Open-Meteo (ทุกแบบจำลองที่ใช้งาน)", "url": "data/api/v1/points/bkk_subdistrict.json", "license": "CC BY 4.0 (ใช้งานไม่เชิงพาณิชย์)",
+     "variables": "อุณหภูมิสูงสุด/ต่ำสุด, ความชื้นต่ำสุด, ดัชนีความร้อนสูงสุด (ไม่ปรับแก้), ฝนรวม — แยกทุกแบบจำลอง",
+     "spatial": "จุดตัวแทนของ 180 แขวง (ขอบเขต BMA GIS)", "native": "รายชั่วโมง → สรุปรายวัน 7 วัน", "update": "ทุก ~6 ชม.", "latency": "ตามรอบแบบจำลอง",
+     "storage": "API: data/api/v1/points/bkk_subdistrict.json · branch data: points/bkk_subdistrict/ · ฐานข้อมูล: forecast_district (site_id = bkksub:<รหัสแขวง>)",
+     "use": "ให้แอปภายนอกอ่านไปปรับแก้และแสดงผลต่อ", "limits": "แบบจำลองกริด 9–55 กม. แขวงที่อยู่ในช่องเดียวกันได้ค่าเท่ากัน", "live": "bkksub"},
     {"id": "grid", "group": "fc", "name": "พยากรณ์บนกริด th025 (ไฟล์ GRIB ของศูนย์พยากรณ์)",
      "provider": "ECMWF Open Data (IFS, AIFS) · NOAA NOMADS (GFS)", "url": "https://data.ecmwf.int/forecasts/",
      "license": "ECMWF: CC BY 4.0 · NOAA: สาธารณสมบัติ",
@@ -223,7 +223,7 @@ SOURCE_UPDATE = {
     "om_stations": ("ตามรอบของแต่ละแบบจำลอง (ดูตารางแบบจำลอง)", "ดูตารางแบบจำลอง"),
     "prevruns": ("ตามรอบของแต่ละแบบจำลอง", "ดูตารางแบบจำลอง"),
     "province_fc": ("ตามรอบของแบบจำลองที่ใช้ (ECMWF IFS/AIFS, GFS, ICON วันละ 4 รอบ)", "ดูตารางแบบจำลอง"),
-    "heatsafe": ("ตามรอบของแบบจำลองที่ใช้ (ส่วนใหญ่วันละ 4 รอบ)", "ดูตารางแบบจำลอง"),
+    "bkksub": ("ตามรอบของแต่ละแบบจำลอง (ส่วนใหญ่วันละ 4 รอบ)", "ดูตารางแบบจำลอง"),
     "grid": ("ECMWF IFS/AIFS และ NOAA GFS ออกวันละ 4 รอบ (00/06/12/18 UTC) · ระบบเก็บรอบ 00/12 UTC ซึ่งมีระยะพยากรณ์ยาว", "IFS ~7–8 ชม. · AIFS ~6–7 ชม. · GFS ~4–5 ชม."),
     "tmdwrf": ("ตามรอบการประมวลผลของกรมอุตุนิยมวิทยา (ประมาณทุก 12 ชม.)", "~6 ชม."),
     "google": ("ปรับปรุงต่อเนื่อง (nowcast + พยากรณ์ AI)", "ไม่มีรอบชัดเจน"),
@@ -345,11 +345,13 @@ DATASETS_EN = {
                     "variables": "Max/min temperature, max heat index, total rain, rain chance (share of models)", "spatial": "Central points of 77 provinces",
                     "native": "Hourly → daily summary", "update": "Every ~6 h", "use": "The 🇹🇭 Nationwide tab", "limits": "Heat index not yet bias-corrected",
                     "source_update": "On the schedule of the models used (ECMWF IFS/AIFS, GFS, ICON, 4 runs a day)", "latency": "See the model table"},
-    "heatsafe": {"name": "Heat forecast by district, Bangkok", "provider": "9 Open-Meteo models + corrections from a back-test (HEAT-SAFE Bangkok)",
-                 "variables": "Daily max heat index (bias-corrected), Bangkok warning level, chance of passing a level, temperature, rain",
-                 "spatial": "Central points of 50 districts", "native": "Hourly → 7-day daily summary", "update": "Every ~3 h",
-                 "use": "The 🌡️ Heat by district tab", "limits": "Models with 9–55 km grids separate neighbouring districts only a little",
-                 "source_update": "On the schedule of the models used (mostly 4 runs a day)", "latency": "See the model table"},
+    "bkksub": {"name": "Daily forecast per model by sub-district, Bangkok (API)", "provider": "Open-Meteo (all active models)",
+               "license": "CC BY 4.0 (non-commercial use)",
+               "variables": "Max/min temperature, min humidity, max heat index (not corrected), total rain — for each model",
+               "spatial": "Representative points of 180 sub-districts (BMA GIS boundaries)", "native": "Hourly → 7-day daily summary",
+               "update": "Every ~6 h", "use": "For outside apps to read, correct and display",
+               "limits": "Models with 9–55 km grids give sub-districts in the same grid box the same value",
+               "source_update": "On each model's schedule (mostly 4 runs a day)", "latency": "See the model table"},
     "grid": {"name": "Forecasts on the th025 grid (forecast centres' GRIB files)", "license": "ECMWF: CC BY 4.0 · NOAA: public domain",
              "variables": "Temperature, dew point, relative humidity, rain, u/v wind, cloud, downward shortwave radiation",
              "spatial": "0.25° grid over Thailand, 957 cells", "native": "Every 3–6 h, 0–168 h ahead, 00/12 UTC runs",
@@ -487,10 +489,10 @@ def live_stats(archive, man):
     if pf.exists():
         j = json.loads(pf.read_text(encoding="utf-8"))
         live["province_fc"] = {"count": len(j.get("provinces", [])), "latest": j.get("generated", "")[:16].replace("T", " ")}
-    hs = a / "heatsafe" / "latest.json"
-    if hs.exists():
-        j = json.loads(hs.read_text(encoding="utf-8"))
-        live["heatsafe"] = {"count": len(j.get("districts", [])), "latest": j.get("generated", "")[:16].replace("T", " "), "models": len(j.get("models", []))}
+    bs = a / "points" / "bkk_subdistrict" / "latest.json"
+    if bs.exists():
+        j = json.loads(bs.read_text(encoding="utf-8"))
+        live["bkksub"] = {"count": len(j.get("points", [])), "latest": j.get("generated", "")[:16].replace("T", " "), "models": len(j.get("models", []))}
     hii = sorted((a / "hii").glob("*.csv"))
     live["hii"] = {"first": hii[0].name[:8], "latest": hii[-1].name[:13]} if hii else {}
     pairs = sorted((a / "verification" / "pairs").glob("*.csv.gz"))
@@ -513,7 +515,7 @@ def live_stats(archive, man):
     live["om_stations"]["first"] = _first_run(a, nat, frac=0.5)
     live["tmdwrf"] = live["google"] = {"first": runs0}
     live.setdefault("province_fc", {})["first"] = _first_file(a, "national/daily")
-    live.setdefault("heatsafe", {})["first"] = _first_file(a, "heatsafe/daily")
+    live.setdefault("bkksub", {})["first"] = _first_file(a, "points/bkk_subdistrict/daily")
     if obs:
         first = json.loads(obs[0].read_text(encoding="utf-8"))
         live["user"].update({"first": first.get("obs_time", "")[:10],

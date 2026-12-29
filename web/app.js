@@ -32,6 +32,8 @@ const state = { index: null, loc: null, locIdx: 0, highlight: null, param: "tmax
 // ---------------------------------------------------------------------------
 // เครื่องมือ
 // ---------------------------------------------------------------------------
+// แท็บความร้อนรายเขตเดิม (#heat) ย้ายไปเป็นแอปของตัวเองแล้ว
+if (location.hash === "#heat") location.replace("https://navavit.github.io/heatsafe-app/");
 const $ = (id) => document.getElementById(id);
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -135,7 +137,6 @@ async function init() {
   }
   $("updated").textContent = `${T("อัปเดต", "Updated")} ${timeAgo(state.index.generated)} · ${new Date(state.index.generated).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" })}`;
   const wantAbout = location.hash === "#about";
-  const wantHeat = location.hash === "#heat";
   const wantNat = location.hash === "#th";
   initFolds();     // อ่านก่อน เพราะการเลือกตำแหน่งจะล้าง hash
   initRainBar();
@@ -155,7 +156,6 @@ async function init() {
   initMap();
   await selectLocation(saved < state.index.locations.length ? saved : 0, false);
   if (wantAbout) showAbout(true);
-  else if (wantHeat || tab === "heat") showHeat(true);
   else if (wantNat || tab === "th") showNat(true);
   else if (tab === "gps") selectGps(false);
   else if (tab.startsWith("prov:")) selectProvince(tab.slice(5), false);
@@ -193,18 +193,15 @@ function renderChips() {
     provinceSelect(),
     el("button", { class: "chip", id: "nat-chip", role: "tab", type: "button", "aria-selected": "false",
       onclick: () => showNat(true) }, T("🇹🇭 ทั่วประเทศ", "🇹🇭 Nationwide")),
-    el("button", { class: "chip", id: "heat-chip", role: "tab", type: "button", "aria-selected": "false",
-      onclick: () => showHeat(true) }, T("🌡️ ความร้อนรายเขต", "🌡️ Heat by district")),
     el("button", { class: "chip", id: "about-chip", role: "tab", type: "button", "aria-selected": "false",
       onclick: () => showAbout(true) }, T("ℹ️ เกี่ยวกับระบบ", "ℹ️ About")));
 }
 function markChips() {
   const about = document.body.classList.contains("about-mode");
-  const heat = document.body.classList.contains("heat-mode");
   const nat = document.body.classList.contains("nat-mode");
-  const other = about || heat || nat;
+  const other = about || nat;
   [...$("locations").children].forEach((c) => c.setAttribute("aria-selected", String(
-    c.id === "about-chip" ? about : c.id === "heat-chip" ? heat : c.id === "nat-chip" ? nat
+    c.id === "about-chip" ? about : c.id === "nat-chip" ? nat
       : !other && (c.id === "gps-chip" ? state.locIdx === -1 : Number(c.dataset.idx) === state.locIdx))));
   const ps = $("prov-select");
   ps.setAttribute("aria-selected", String(!other && state.locIdx !== -1));
@@ -234,8 +231,8 @@ function provinceSelect() {
 async function selectProvince(name, remember = true) {
   const p = ((state.meta || {}).provinces || []).find((x) => x.name === name);
   if (!p) return;
-  document.body.classList.remove("about-mode", "heat-mode", "nat-mode");
-  if (["#about", "#heat", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
+  document.body.classList.remove("about-mode", "nat-mode");
+  if (["#about", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
   if (remember) store.set("tab", `prov:${name}`);
   state.locIdx = -2;
   state.prov = name;
@@ -258,7 +255,7 @@ async function selectProvince(name, remember = true) {
 // ℹ️ เกี่ยวกับโครงการ (แท็บสุดท้าย · ลิงก์ตรงด้วย #about)
 // ---------------------------------------------------------------------------
 async function showAbout(on) {
-  if (on) document.body.classList.remove("heat-mode", "nat-mode");
+  if (on) document.body.classList.remove("nat-mode");
   document.body.classList.toggle("about-mode", on);
   if (on && location.hash !== "#about") history.replaceState(null, "", "#about");
   if (!on && location.hash === "#about") history.replaceState(null, "", location.pathname);
@@ -304,8 +301,8 @@ async function showAbout(on) {
 }
 
 async function selectLocation(i, remember = true) {
-  document.body.classList.remove("about-mode", "heat-mode", "nat-mode");
-  if (["#about", "#heat", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
+  document.body.classList.remove("about-mode", "nat-mode");
+  if (["#about", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
   state.locIdx = i;
   state.prov = null;
   state.gps = null;                         // เปลี่ยนแท็บ = กลับมาใช้ตำแหน่งของแท็บนั้น
@@ -563,8 +560,8 @@ async function buildLocalPayload(lat, lon) {
 }
 
 async function selectGps(remember = true) {
-  document.body.classList.remove("about-mode", "heat-mode", "nat-mode");
-  if (["#about", "#heat", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
+  document.body.classList.remove("about-mode", "nat-mode");
+  if (["#about", "#th"].includes(location.hash)) history.replaceState(null, "", location.pathname);
   if (remember) store.set("tab", "gps");
   markChips();
   const chip = $("gps-chip");
@@ -1556,170 +1553,15 @@ init();
 
 
 // ---------------------------------------------------------------------------
-// 🌡️ พยากรณ์ภัยความร้อนรายเขต กรุงเทพมหานคร (HEAT-SAFE) · ลิงก์ตรงด้วย #heat
-// ข้อมูล: data/heatsafe.json (weather_heatsafe.py) · ขอบเขตเขต: bkk_districts.geojson
+// ระดับเตือนภัยความร้อนและตัวช่วยของแท็บ 🇹🇭 ทั่วประเทศ
 // ---------------------------------------------------------------------------
 const HS_COLORS = ["#d9d9d9", "#43A047", "#FDD835", "#FB8C00", "#D32F2F"];      // ต่ำกว่าเกณฑ์ · เขียว · เหลือง · ส้ม · แดง (เกณฑ์ กทม.)
 const HS_NAMES = EN ? ["Below caution level", "Green · caution", "Yellow · warning", "Orange · danger", "Red · extreme danger"]
   : ["ต่ำกว่าระดับเฝ้าระวัง", "เขียว · เฝ้าระวัง", "เหลือง · เตือนภัย", "ส้ม · อันตราย", "แดง · อันตรายมาก"];
-const HS_METRICS = {
-  lvl: { label: T("ระดับเตือน (ดัชนีความร้อนที่ปรับแก้แล้ว)", "Warning level (corrected heat index)"), value: (d) => d.lvl },
-  p_orange: { label: T("โอกาสถึงระดับส้มขึ้นไป", "Chance of orange or above"), value: (d) => d.p_orange },
-  rain: { label: T("โอกาสฝน", "Rain chance"), value: (d) => d.p_rain },
-};
 const dayChip = (d) => `${d.lead_day === 0 ? TODAY : T(`+${d.lead_day} วัน`, `+${d.lead_day} d`)} · ${new Date(d.date).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })}`;
 const dayCol = (d) => [d.lead_day === 0 ? TODAY : `+${d.lead_day}`, el("span", { class: "wsub" }, new Date(d.date).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }))];
-const hs = { data: null, geo: null, day: 0, metric: "lvl", sel: null, map: null, layer: null };
-const hsLevel = (v) => (v == null ? null : v >= 52 ? 4 : v >= 42 ? 3 : v >= 33 ? 2 : v >= 27 ? 1 : 0);
 const hsPctColor = (p, base) => (p == null ? "#d9d9d9" : p >= 70 ? base[3] : p >= 40 ? base[2] : p >= 10 ? base[1] : base[0]);
-const HS_P_ORANGE = ["#fff3e0", "#ffcc80", "#fb8c00", "#bf360c"];
 const HS_P_RAIN = ["#e3f2fd", "#90caf9", "#1e88e5", "#0d47a1"];
-
-async function showHeat(on) {
-  document.body.classList.remove("about-mode", "nat-mode");
-  document.body.classList.toggle("heat-mode", on);
-  if (on) { history.replaceState(null, "", "#heat"); store.set("tab", "heat"); }
-  markChips();
-  if (!on) return;
-  window.scrollTo({ top: 0 });
-  try {
-    if (!hs.data) [hs.data, hs.geo] = await Promise.all([getJSON("data/heatsafe.json"), getJSON("bkk_districts.geojson")]);
-  } catch (e) {
-    $("hs-updated").textContent = T("ยังไม่มีพยากรณ์ — จะมีในรอบถัดไป", "No forecast yet — it will appear after the next run");
-    return;
-  }
-  const D = hs.data;
-  const days = D.districts[0].days;
-  if (hs.day >= days.length) hs.day = 0;
-  const gen = new Date(D.generated).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" });
-  $("hs-updated").textContent = T(`คำนวณเมื่อ ${gen} · ${D.districts.length} เขต · ${D.models.length} โมเดล (${D.models.join(", ")}) · อัปเดตประมาณทุก 3 ชั่วโมง`,
-    `Calculated ${gen} · ${D.districts.length} districts · ${D.models.length} models (${D.models.join(", ")}) · updated about every 3 hours`);
-  $("hs-days").replaceChildren(...days.map((d, i) => el("button", { class: "chip", role: "tab", type: "button",
-    "aria-selected": String(i === hs.day), onclick: () => { hs.day = i; renderHeat(); } }, dayChip(d))));
-  $("hs-metric").replaceChildren(...Object.entries(HS_METRICS).map(([k, m]) => el("button", { class: "chip", role: "tab", type: "button",
-    "aria-selected": String(k === hs.metric), onclick: () => { hs.metric = k; renderHeat(); } }, m.label)));
-  renderHeatMethod();
-  if (!hs.map && typeof L !== "undefined") {
-    hs.map = L.map("hs-map", { scrollWheelZoom: false, zoomSnap: 0.25 });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 16, opacity: 0.55 }).addTo(hs.map);
-    $("hs-map").classList.toggle("dark-tiles", isDark());
-  }
-  renderHeat();
-  requestAnimationFrame(() => hs.map && hs.map.invalidateSize());
-}
-
-function hsColor(d) {
-  if (!d) return "#d9d9d9";
-  if (hs.metric === "lvl") return d.lvl == null ? "#d9d9d9" : HS_COLORS[d.lvl];
-  if (hs.metric === "p_orange") return hsPctColor(d.p_orange, HS_P_ORANGE);
-  return hsPctColor(d.p_rain, HS_P_RAIN);
-}
-
-function renderHeat() {
-  const D = hs.data;
-  [...$("hs-days").children].forEach((c, i) => c.setAttribute("aria-selected", String(i === hs.day)));
-  [...$("hs-metric").children].forEach((c) => c.setAttribute("aria-selected", String(c.textContent === HS_METRICS[hs.metric].label)));
-  const byCode = Object.fromEntries(D.districts.map((x) => [x.dcode, x]));
-  if (hs.map) {
-    if (hs.layer) hs.layer.remove();
-    hs.layer = L.geoJSON(hs.geo, {
-      style: (f) => ({ color: "#ffffff", weight: 1, fillOpacity: 0.82, fillColor: hsColor(byCode[f.properties.dcode]?.days[hs.day]) }),
-      onEachFeature: (f, ly) => {
-        const x = byCode[f.properties.dcode], d = x?.days[hs.day];
-        ly.bindTooltip(`<b>${EN ? x?.dname_en || f.properties.dname : f.properties.dname}</b><br>${T("ดัชนีความร้อนสูงสุด", "Max heat index")} ${fmt(d?.hi)} °C (${fmt(d?.hi_lo)}–${fmt(d?.hi_hi)})<br>` +
-          `${T("≥ ส้ม", "≥ orange")} ${d?.p_orange ?? "–"}% · ${T("ฝน", "rain")} ${d?.p_rain ?? "–"}%`, { sticky: true, className: "map-label" });
-        ly.on("click", () => { hs.sel = f.properties.dcode; renderHeatDetail(); });
-      },
-    }).addTo(hs.map);
-    if (!hs.fitted) { hs.map.fitBounds(hs.layer.getBounds(), { padding: [6, 6] }); hs.fitted = true; }
-  }
-  const legend = hs.metric === "lvl"
-    ? HS_NAMES.map((n, i) => [HS_COLORS[i], n])
-    : (hs.metric === "p_orange" ? HS_P_ORANGE : HS_P_RAIN).map((c, i) => [c, ["< 10%", "10–39%", "40–69%", "≥ 70%"][i]]);
-  $("hs-legend").replaceChildren(...legend.map(([c, n]) => el("span", { class: "lg" },
-    el("i", { style: `display:inline-block;width:14px;height:14px;border-radius:3px;background:${c}` }), n)));
-  // ตาราง: ทุกเขต × ทุกวัน (เรียงตาม HI ของวันที่เลือก)
-  const days = D.districts[0].days;
-  const rows = [...D.districts].sort((a, b) => (b.days[hs.day]?.hi ?? -99) - (a.days[hs.day]?.hi ?? -99));
-  $("hs-table").replaceChildren(el("table", { class: "hs-table" },
-    el("thead", {}, el("tr", {}, el("th", {}, T("เขต", "District")), ...days.map((d, i) => el("th", { class: i === hs.day ? "sel" : null }, ...dayCol(d))))),
-    el("tbody", {}, rows.map((x) => el("tr", {},
-      el("td", {}, el("a", { onclick: () => { hs.sel = x.dcode; renderHeatDetail(); $("hs-detail").scrollIntoView({ block: "nearest" }); } }, EN ? x.dname_en || x.dname : x.dname)),
-      ...x.days.map((d) => {
-        const c = d.lvl == null ? "#d9d9d9" : HS_COLORS[d.lvl];
-        return el("td", { class: "lv", style: `background:${c};color:${inkOn(c)}` }, fmt(d.hi), el("small", {}, `${T("ส้ม", "orange")} ${d.p_orange ?? "–"}%`));
-      }))))));
-  if (!hs.sel) hs.sel = rows[0].dcode;
-  renderHeatDetail();
-}
-
-function renderHeatDetail() {
-  const x = hs.data.districts.find((d) => d.dcode === hs.sel);
-  if (!x) return;
-  const lvlTag = (v) => { const l = hsLevel(v); const c = l == null ? "#d9d9d9" : HS_COLORS[l];
-    return el("span", { class: "hs-lvl", style: `background:${c};color:${inkOn(c)}` }, fmt(v)); };
-  $("hs-detail").replaceChildren(
-    el("h4", {}, EN ? x.dname_en : `เขต${x.dname}`, el("span", { class: "muted", style: "font-weight:400;font-size:12px" }, `  ${EN ? x.dname : x.dname_en}`)),
-    el("table", {},
-      el("thead", {}, el("tr", {}, ...(EN ? ["Day", "Max HI °C", "Model range", "P(≥orange)", "Tmax/Tmin", "Rain mm (P)"]
-        : ["วัน", "ดัชนีความร้อนสูงสุด °C", "ช่วงของโมเดล", "P(≥ส้ม)", "Tmax/Tmin", "ฝน มม. (P)"]).map((h) => el("th", {}, h)))),
-      el("tbody", {}, x.days.map((d) => el("tr", {},
-        el("td", {}, d.lead_day === 0 ? TODAY : `+${d.lead_day}`),
-        el("td", {}, lvlTag(d.hi)),
-        el("td", {}, `${fmt(d.hi_lo)}–${fmt(d.hi_hi)}`),
-        el("td", {}, d.p_orange == null ? "–" : `${d.p_orange}%`),
-        el("td", {}, `${fmt(d.tmax)}/${fmt(d.tmin)}`),
-        el("td", {}, `${fmt(d.rain)} (${d.p_rain ?? "–"}%)`))))),
-    el("p", { class: "note" }, T("ดัชนีความร้อนสูงสุด = ค่ากลางของโมเดลหลังปรับแก้ · ช่วง = ต่ำสุด–สูงสุดระหว่างโมเดล · " +
-      `P(≥ส้ม) = % ของโมเดลที่ดัชนีความร้อนสูงสุดถึง 42 °C · P ฝน = % ของโมเดลที่ฝนรายวัน ≥ ${hs.data.rain_threshold_mm} มม.`,
-      "Max HI = median of the models after correction · range = lowest–highest across models · " +
-      `P(≥orange) = % of models with max HI of 42 °C or more · rain P = % of models with daily rain ≥ ${hs.data.rain_threshold_mm} mm`)));
-}
-
-function renderHeatMethod() {
-  const C = hs.data.calibration || {};
-  const leads = ["24 ชม.", "72 ชม.", "168 ชม."];       // คีย์ในไฟล์ค่าปรับแก้
-  const cell = (o, k, d = 2) => (o && o[k] != null ? Number(o[k]).toFixed(d) : "–");
-  const skill = el("table", {},
-    el("thead", {}, el("tr", {}, ...(EN ? ["Lead time", "Temperature MAE / RMSE (°C)", "HI on very hot days MAE / RMSE (°C)", "HI bias (°C)",
-      "Orange level POD / FAR", "Brier skill score"] : ["ล่วงหน้า", "อุณหภูมิ MAE / RMSE (°C)", "ดัชนีความร้อนวันร้อนจัด MAE / RMSE (°C)", "ดัชนีความร้อนสูง/ต่ำไป (°C)",
-      "ระดับส้ม POD / FAR", "Brier skill score"]).map((h) => el("th", {}, h)))),
-    el("tbody", {}, leads.map((l) => el("tr", {}, el("td", {}, tx(l)),
-      el("td", {}, `${cell(C.skill_multimodel?.[l], "temp_MAE")} / ${cell(C.skill_multimodel?.[l], "temp_RMSE")}`),
-      el("td", {}, `${cell(C.skill_hi_hotdays?.[l], "MAE")} / ${cell(C.skill_hi_hotdays?.[l], "RMSE")}`),
-      el("td", {}, cell(C.skill_hi_hotdays?.[l], "bias")),
-      el("td", {}, `${cell(C.alert_orange?.[l], "POD")} / ${cell(C.alert_orange?.[l], "FAR")}`),
-      el("td", {}, C.brier_skill?.[l] != null ? Number(C.brier_skill[l]).toFixed(2) : "–")))));
-  const nSt = (C.stations || []).length, excl = (hs.data.models_excluded || []).join(", ") || "–";
-  const calDate = C.generated ? new Date(C.generated).toLocaleDateString(LOCALE) : "–";
-  $("hs-method").replaceChildren(
-    el("p", {}, T("ดัชนีความร้อน (Heat Index; HI) คำนวณทุกชั่วโมงจากอุณหภูมิและความชื้นที่ความสูง 2 เมตร ด้วยสมการของ " +
-      "National Weather Service (Rothfusz, 1990) ที่จุดกลางของแต่ละเขต แล้วหาค่าสูงสุดของแต่ละวันในแต่ละโมเดล " +
-      "จากนั้นปรับแก้ส่วนที่โมเดลทายสูงหรือต่ำเกินเป็นประจำ (bias correction) แยกตามโมเดลและเวลาล่วงหน้า โดยใช้ผลการตรวจย้อนหลังกับสถานีในกรุงเทพฯ " +
-      `(${C.period || "–"}; ${nSt} สถานี) แล้วจัดระดับตามเกณฑ์เตือนภัยความร้อนของกรุงเทพมหานคร ` +
-      "ซึ่งตรงกับเกณฑ์ของกรมอนามัย (เขียว 27.0–32.9, เหลือง 33.0–41.9, ส้ม 42.0–51.9, แดง ≥ 52.0 °C)",
-      "The heat index (HI) is calculated every hour from temperature and humidity at 2 m, using the " +
-      "National Weather Service equation (Rothfusz, 1990), at a central point of each district; the daily maximum is taken for each model. " +
-      "It is then corrected for each model's usual over- or under-forecast (bias correction), by model and lead time, using a back-check against Bangkok stations " +
-      `(${C.period || "–"}; ${nSt} stations), and classified with Bangkok's heat warning levels, ` +
-      "which match the Department of Health's (green 27.0–32.9, yellow 33.0–41.9, orange 42.0–51.9, red ≥ 52.0 °C)")),
-    el("p", {}, T("โอกาสที่จะเกินเกณฑ์ = % ของโมเดลที่ทายว่าถึงเกณฑ์ (multi-model ensemble) " +
-      "ผลการตรวจย้อนหลังในหน้าร้อนของค่าเฉลี่ยหลายโมเดลอยู่ในตารางด้านล่าง (MAE = คลาดเฉลี่ย; RMSE = ให้น้ำหนักกับครั้งที่คลาดมาก; " +
-      "POD = จับเหตุการณ์ได้กี่ %; FAR = เตือนแต่ไม่เกิดกี่ %)",
-      "The chance of passing a level = % of models forecasting that level (multi-model ensemble). " +
-      "The hot-season back-check of the multi-model mean is in the table below (MAE = average error; RMSE = weights large errors more; " +
-      "POD = % of events caught; FAR = % of warnings with no event)")),
-    skill,
-    el("ul", {},
-      el("li", {}, T("โมเดลระดับโลกมีช่องตารางขนาด 9–55 กม. จึงแยกความต่างระหว่างเขตที่อยู่ติดกันได้น้อย ความต่างระดับชุมชนควรดูร่วมกับค่าที่วัดได้ในพื้นที่และข้อมูลดาวเทียม",
-        "Global models have 9–55 km grid boxes, so they separate neighbouring districts only a little; for community-level differences, also look at local measurements and satellite data")),
-      el("li", {}, T("แม้ปรับแก้แล้ว พยากรณ์ยังมักให้โอกาสวันร้อนจัดต่ำกว่าจริง และโอกาสที่ล่วงหน้า 7 วันยังเชื่อถือได้น้อย",
-        "Even after correction, forecasts still tend to underestimate the chance of very hot days, and chances 7 days ahead are not very reliable")),
-      el("li", {}, T(`ไม่รวมโมเดลที่ยังไม่มีผลตรวจย้อนหลัง: ${excl}`, `Models without a back-check yet are excluded: ${excl}`)),
-      el("li", {}, T(`ที่มาของค่าปรับแก้: ${C.source || "–"} · อัปเดต ${calDate}`, `Correction source: ${tx(C.source) || "–"} · updated ${calDate}`)),
-      el("li", {}, T("พยากรณ์นี้มาจากโมเดลคอมพิวเตอร์ ไม่ใช่ประกาศเตือนภัยทางการ", "This forecast comes from computer models and is not an official warning"))));
-}
 
 // ---------------------------------------------------------------------------
 // 🇹🇭 ทั่วประเทศ: พยากรณ์รายจังหวัด และความถูกต้องรายสถานี/รายภาค · ลิงก์ตรงด้วย #th
@@ -1756,7 +1598,7 @@ async function loadNat() {
 }
 
 async function showNat(on) {
-  document.body.classList.remove("about-mode", "heat-mode");
+  document.body.classList.remove("about-mode");
   document.body.classList.toggle("nat-mode", on);
   if (on) { history.replaceState(null, "", "#th"); store.set("tab", "th"); }
   markChips();

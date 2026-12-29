@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 import weather_core as core
-import weather_heatsafe as hsafe
+import weather_heat as hsafe
 
 RES = core.ROOT / "resources"
 RUN_EVERY_MIN = 350

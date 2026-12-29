@@ -35,12 +35,12 @@ def cmd_run(args):
             weather_verify.update(args.export_dir, core.resolve_locations(), site_dir=getattr(args, "site_dir", None))
         except Exception as e:
             print(f"⚠️ verification: {e}")
-        # พยากรณ์ภัยความร้อนรายเขต กทม. (HEAT-SAFE): ดึงใหม่ทุก ~3 ชม. และคัดลอกผลล่าสุดขึ้นหน้าเว็บทุกรอบ
-        import weather_heatsafe
+        # พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.): ดึงใหม่ทุก ~6 ชม. เปิดเป็น API data/api/v1/points/
+        import weather_heat
         try:
-            weather_heatsafe.update(args.export_dir, site_dir=getattr(args, "site_dir", None))
+            weather_heat.update(args.export_dir, site_dir=getattr(args, "site_dir", None))
         except Exception as e:
-            print(f"⚠️ HEAT-SAFE: {e}")
+            print(f"⚠️ ชุดจุด: {e}")
         # ทั่วประเทศ: พยากรณ์รายจังหวัด (ทุก ~6 ชม.) และความถูกต้องรายสถานี/รายภาค (ทุกรอบ)
         import weather_national
         try:

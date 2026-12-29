@@ -190,16 +190,18 @@ def hii(archive, day, name2site):
 
 
 def heat_district(archive, day):
-    """พยากรณ์รายวันต่อแบบจำลอง: รายเขต กทม. (heatsafe/, ปรับแก้ความเอนเอียง) และรายจังหวัด (national/, ไม่ปรับแก้)"""
+    """พยากรณ์รายวันต่อแบบจำลอง: รายแขวง กทม. (points/bkk_subdistrict/, ไม่ปรับแก้), รายจังหวัด (national/, ไม่ปรับแก้)
+    และรายเขต กทม. รุ่นเดิม (heatsafe/, ปรับแก้ความเอนเอียง, ถึง 2026-12-29)"""
     out = []
-    for sub, prefix in (("heatsafe", "bkkdist:"), ("national", "prov:")):
-        x = _read_csv(Path(archive) / sub / "daily" / f"{day:%Y-%m-%d}.csv.gz", dtype={"dcode": str})
+    for sub, prefix in (("points/bkk_subdistrict", "bkksub:"), ("heatsafe", "bkkdist:"), ("national", "prov:")):
+        x = _read_csv(Path(archive) / sub / "daily" / f"{day:%Y-%m-%d}.csv.gz", dtype={"dcode": str, "code": str})
         if x is None or not len(x):
             continue
+        code = x["code"] if "code" in x else x["dcode"]
         raw = x["hi_max_raw"] if "hi_max_raw" in x else x["hi_max"]
-        out.append(pd.DataFrame({"issued": _utc(x["issued"]), "site_id": prefix + x["dcode"], "model_id": x.model.map(catalog.model_id),
+        out.append(pd.DataFrame({"issued": _utc(x["issued"]), "site_id": prefix + code, "model_id": x.model.map(catalog.model_id),
                                  "date": pd.to_datetime(x["date"]), "lead_day": x["lead_day"], "tmax": x["tmax"], "tmin": x["tmin"],
-                                 "rh_min": x["rh_min"], "hi_max_raw": raw, "bias": x.get("bias"), "hi_max": x["hi_max"], "precip": x["rain"]}))
+                                 "rh_min": x["rh_min"], "hi_max_raw": raw, "bias": x.get("bias"), "hi_max": x.get("hi_max"), "precip": x["rain"]}))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 
@@ -228,6 +230,10 @@ def static_sites(archive):
     out.append(pd.DataFrame({"site_id": "bkkdist:" + b.dcode, "network": "bkkdist", "native_id": b.dcode,
                              "name": "เขต" + b.dname, "province": "กรุงเทพมหานคร", "agency": "กรุงเทพมหานคร",
                              "lat": b.lat, "lon": b.lon, "source_id": "heatsafe"}))
+    k = pd.read_csv(core.ROOT / "resources" / "bkk_subdistricts.csv", dtype={"scode": str})
+    out.append(pd.DataFrame({"site_id": "bkksub:" + k.scode, "network": "bkksub", "native_id": k.scode,
+                             "name": "แขวง" + k.sname + " เขต" + k.dname, "province": "กรุงเทพมหานคร", "agency": "กรุงเทพมหานคร",
+                             "lat": k.lat, "lon": k.lon, "source_id": "openmeteo"}))
     locs = [core.CFG.get("my_location")] + list(core.CFG.get("target_places") or [])
     locs = [x for x in locs if isinstance(x, (list, tuple)) and len(x) == 3]
     out.append(pd.DataFrame([{"site_id": f"loc:{la:.3f}_{lo:.3f}", "network": "loc", "native_id": f"{la:.3f}_{lo:.3f}", "name": n,

@@ -56,8 +56,8 @@ SOURCES = [
     ("gsmap", "JAXA GSMaP (v8 operational / v6 reanalysis)", "JAXA Earth Observation Research Center", "satellite",
      "https://sharaku.eorc.jaxa.jp/GSMaP/", "ใช้ได้โดยอ้างอิงแหล่งที่มา (JAXA)", "รายวัน (รวมจากรายชั่วโมง)",
      "ฝนจากดาวเทียมหลายดวง 0.1° ปรับแก้ด้วยเครื่องวัดฝน (gauge-adjusted) · ล่าช้า ~3 วัน · ดึงผ่าน Google Earth Engine"),
-    ("heatsafe", "พยากรณ์ภัยความร้อนรายเขต (weather_heatsafe.py)", "BURANA", "model_api", "", "CC BY 4.0", "รายวัน",
-     "ปรับแก้ความเอนเอียงจากผลทดสอบย้อนหลัง"),
+    ("heatsafe", "พยากรณ์ความร้อนรายเขต กทม. รุ่นเดิม (bkkdist)", "BURANA", "model_api", "", "CC BY 4.0", "รายวัน",
+     "ปรับแก้ความเอนเอียงจากผลทดสอบย้อนหลัง · 18 ต.ค.–29 ธ.ค. 2569 · หลังจากนั้นเป็นรายแขวงไม่ปรับแก้ (bkksub, แหล่ง openmeteo)"),
 ]
 
 VARIABLES = [

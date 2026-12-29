@@ -37,7 +37,7 @@ function coverage(d) {
     era5land: cells, chirps: cells, imerg: cells, gsmap: cells,
     om_locations: s.count && `${num(s.count)} ${pts} · ${num(s.models)} ${mdl} + ${num(s.ensembles)} ensemble`,
     om_stations: s.count && `${num(s.count)} ${stn} · ${num(s.provinces)} ${T("จังหวัด", "provinces")} · ${num(s.models)} ${mdl}`,
-    province_fc: T("77 จังหวัด · 4 โมเดล", "77 provinces · 4 models"), heatsafe: `${T("50 เขต", "50 districts")}${s.models ? ` · ${s.models} ${mdl}` : ""}`,
+    province_fc: T("77 จังหวัด · 4 โมเดล", "77 provinces · 4 models"), bkksub: `${T("180 แขวง", "180 sub-districts")}${s.models ? ` · ${s.models} ${mdl}` : ""}`,
     grid: T("957 เซลล์ · 3 โมเดล", "957 cells · 3 models"),
     prevruns: tmd && `${num(tmd)} ${stn} + ${num(tw)} ${gauges}`,
     tmdwrf: loc.count && `${num(loc.count)} ${pts}`, google: T("3 จุด (กรุงเทพมหานคร)", "3 points (Bangkok)"),

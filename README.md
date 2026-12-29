@@ -18,10 +18,17 @@
 ผลลัพธ์ทั้งหมดจัดเก็บใน **ฐานข้อมูลระยะยาวที่มีโครงสร้าง (wxdb)** ครอบคลุมทั้งประเทศ และเผยแพร่ผ่านหน้าเว็บ ระบบใช้บริการที่ไม่มีค่าใช้จ่ายทั้งหมด
 
 **บทบาทของ repository นี้:** เป็น**ระบบกลางสำหรับรวบรวมและจัดเก็บข้อมูลอากาศและแบบจำลองพยากรณ์**ของประเทศไทย ไม่ผูกกับโครงการใดโครงการหนึ่ง
-งานประยุกต์ (application) อ่านข้อมูลจากที่นี่ผ่าน `wxdb.connect()` หรือหน้าเว็บ แล้วพัฒนาต่อใน repository ของตนเอง เช่น
-**HEAT-SAFE Bangkok** (repository แยก) ซึ่งใช้ข้อมูลสถานีและพยากรณ์ไปประเมินและเตือนภัยความร้อน
-ข้อมูลเฉพาะของงานประยุกต์ (เช่น ดัชนีความเปราะบาง หรือพื้นที่เป้าหมาย) ไม่จัดเก็บใน repository นี้
-ยกเว้นโมดูลพยากรณ์ภัยความร้อนรายเขต (`weather_heatsafe.py`, แท็บ 🌡️ บนหน้าเว็บ) ซึ่งเป็นส่วนของ HEAT-SAFE ที่ฝากรันไว้ที่นี่ชั่วคราว
+งานประยุกต์ (application) อ่านข้อมูลจากที่นี่ผ่าน `wxdb.connect()` หรือ API (ไฟล์ JSON บนหน้าเว็บ) แล้วพัฒนาต่อใน repository ของตนเอง เช่น
+[HEAT-SAFE Bangkok](https://github.com/Navavit/heatsafe-app) ซึ่งอ่านพยากรณ์รายแขวงไปปรับแก้และเตือนภัยความร้อน
+ข้อมูลเฉพาะของงานประยุกต์ (เช่น ค่าปรับแก้ เกณฑ์เตือน ดัชนีความเปราะบาง หรือพื้นที่เป้าหมาย) ไม่จัดเก็บใน repository นี้
+
+**API** (ไฟล์ JSON บน GitHub Pages ปรับปรุงอัตโนมัติ ไม่ต้องใช้ key):
+
+| endpoint | เนื้อหา | ความถี่ |
+|---|---|---|
+| [`data/api/v1/points/bkk_subdistrict.json`](https://navavit.github.io/burana/data/api/v1/points/bkk_subdistrict.json) | ค่ารายวันต่อแบบจำลอง 7 วัน ณ 180 แขวง กทม.: `columns` = code, model, date, lead_day, tmax, tmin, rh_min, hi_max_raw, rain · `points` = พิกัด · `models` = ชื่อ ชนิด ขนาดกริด | ทุก ~6 ชม. |
+| [`data/national.json`](https://navavit.github.io/burana/data/national.json) | พยากรณ์รายจังหวัดและความถูกต้องรายสถานี/รายภาค | ทุก ~6 ชม. / ทุกชั่วโมง |
+| [`data/catalog.json`](https://navavit.github.io/burana/data/catalog.json) | แค็ตตาล็อกชุดข้อมูล แบบจำลอง และสรุปค่าตรวจวัด | ทุกชั่วโมง |
 
 🌐 **หน้าเว็บ** (ปรับปรุงทุกชั่วโมง): https://navavit.github.io/burana/ ·
 🗄️ **ฐานข้อมูล:** [docs/DATABASE.md](docs/DATABASE.md) ·
@@ -60,7 +67,7 @@ flowchart LR
 | ขั้นตอน | ความถี่ | โปรแกรม | ผลลัพธ์ |
 |---|---|---|---|
 | เก็บข้อมูลและตรวจสอบ | ทุกชั่วโมง | `collector.py run` (`collect.yml`) | branch `data`, หน้าเว็บ |
-| พยากรณ์ภัยความร้อนรายเขต กทม. | ทุก ~3 ชั่วโมง | `weather_heatsafe.py` | `heatsafe.json`, ค่ารายวันต่อแบบจำลอง |
+| พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.) | ทุก ~6 ชั่วโมง | `weather_heat.py` | API `data/api/v1/points/`, ตาราง `forecast_district` |
 | พยากรณ์รายจังหวัดและความถูกต้องรายสถานีทั่วประเทศ | ทุก ~6 ชั่วโมง / ทุกชั่วโมง | `weather_national.py` | `national.json`, ค่ารายวันต่อแบบจำลอง |
 | พยากรณ์กริดทั่วประเทศ (0.25°) | วันละ 2 รอบ | `python -m wxdb grid` (`database.yml`) | ตาราง `forecast_grid` |
 | แปลงคลังระยะสั้นเข้าฐานข้อมูล | วันละครั้ง | `python -m wxdb etl` | ตารางค่าตรวจวัด พยากรณ์ และคู่ตรวจสอบ |
@@ -75,7 +82,6 @@ flowchart LR
 | รวมไฟล์รายเดือนและลดขนาดคลังระยะสั้น | รายเดือน | `python -m wxdb pack`, `prune` | `<table>__YYYY-MM.parquet` |
 | ซ่อม manifest (ไฟล์ที่หลุดจากการบันทึกพร้อมกัน) | วันละครั้ง | `python -m wxdb reconcile` | `manifest.json` |
 | เซนเซอร์ของผู้ใช้ (ThingsBoard; ต้องตั้ง secret `PFAL_PUBLIC_ID`) | วันละ 2 รอบ (ฐานข้อมูล) · ทุกชั่วโมง (ค่าล่าสุดบนแผนที่) | `python -m wxdb sensor`, `weather_now.fetch_sensors` | ตาราง `observation`, `now_obs.json` |
-| ทดสอบพยากรณ์ภัยความร้อนย้อนหลังที่สถานีใน กทม. → ค่าปรับแก้ของโมดูลภัยความร้อน | เมื่อมีข้อมูลฤดูร้อนใหม่ (สั่งรันเอง) | `analysis/heat_forecast_backtest.ipynb` | `resources/heatsafe_calibration.json`, `analysis/heat_backtest/` |
 
 ## 2. โครงสร้างฐานข้อมูล (ER diagram)
 
@@ -237,15 +243,14 @@ burana/
 ├── weather_usermode.py       # ความถูกต้องในมุมมองผู้ใช้ (ช่วงเวลาเดียวกับหน้าเว็บ)
 ├── weather_gauges.py         # ฝนรายวันที่โทรมาตรทุกเครื่องเทียบ Previous Runs
 ├── weather_hii.py            # อ่านพยากรณ์ฝน HII WRF-ROMS จากภาพของ ThaiWater
-├── weather_heatsafe.py       # พยากรณ์ภัยความร้อนรายเขต กทม. (Heat Index ปรับแก้ความเอนเอียง)
+├── weather_heat.py           # ดัชนีความร้อน (NWS) และพยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด → API
 ├── weather_national.py       # ทั่วประเทศ: พยากรณ์ 77 จังหวัด และความถูกต้องรายสถานี/รายภาค
 ├── weather_catalog.py        # แค็ตตาล็อกข้อมูลสำหรับหน้า data.html (ปรับปรุงทุกชั่วโมง)
 ├── weather_site.py           # สร้างข้อมูล JSON สำหรับหน้าเว็บ
 ├── weather_store.py          # SQLite ในเครื่อง (โหมดใช้งานบนเครื่องส่วนตัว)
 ├── wxdb/                     # ฐานข้อมูลระยะยาว: schema, catalog, etl, grid, store, CLI
 ├── web/                      # หน้าเว็บ (index.html, app.js, style.css) — GitHub Pages
-├── resources/                # gauges.csv, bkk_districts.csv, th_provinces.csv, grid_th025.csv, heatsafe_calibration.json
-├── analysis/                 # ทดสอบพยากรณ์ภัยความร้อนย้อนหลัง (สร้างค่าปรับแก้ของโมดูลภัยความร้อน)
+├── resources/                # gauges.csv, bkk_districts.csv, bkk_subdistricts.csv, th_provinces.csv, grid_th025.csv
 ├── docs/                     # DATABASE.md, MODELS.md, SCHEDULER.md
 ├── scripts/                  # build_grid.py, build_provinces.py, build_db_docs.py, สคริปต์จัดการ branch data
 ├── .github/workflows/        # collect.yml (รายชั่วโมง), database.yml (ฐานข้อมูล), location.yml, observe.yml

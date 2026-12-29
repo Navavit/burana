@@ -7,7 +7,7 @@ init_time จาก metadata ของ Open-Meteo (weather_core.model_runs) — 
 import pandas as pd
 
 import weather_core as core
-import weather_heatsafe as hsafe
+import weather_heat as hsafe
 
 from . import catalog
 

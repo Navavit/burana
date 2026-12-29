@@ -326,20 +326,12 @@ body.nat-mode .steps, body.nat-mode .timebase { display: none; }
   font-size: 13.5px; color: var(--ink-2); margin: 6px 0 10px; line-height: 1.6; }
 #near-skill a { cursor: pointer; }
 
-/* พยากรณ์ภัยความร้อนรายเขต (HEAT-SAFE): แสดงแทนส่วนพยากรณ์เมื่อเลือกแท็บ 🌡️ */
-#heatsafe { display: none; }
-body.heat-mode #heatsafe { display: block; }
-body.heat-mode main > section:not(#heatsafe), body.heat-mode main > details.fold, body.heat-mode #gps-note,
-body.heat-mode .steps, body.heat-mode .timebase { display: none; }
-#heatsafe h3 { font-size: 16px; margin: 22px 0 8px; }
-#heatsafe h3 small, #heatsafe h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+/* ส่วนประกอบที่แท็บ 🇹🇭 ทั่วประเทศใช้ (เดิมของแท็บความร้อนรายเขต) */
 .hs-guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .hs-guide > div { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 8px 12px; font-size: 13.5px; color: var(--ink-2); }
 .hs-guide b { color: var(--ink); }
-#hs-days, #hs-metric { margin: 6px 0; }
 .hs-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; margin-top: 6px; }
 @media (max-width: 760px) { .hs-grid { grid-template-columns: 1fr; } }
-#hs-map { height: 460px; }
 .hs-detail { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring); padding: 12px 14px; font-size: 14px; }
 .hs-detail h4 { margin: 0 0 6px; font-size: 16px; }
 .hs-detail table { width: 100%; border-collapse: collapse; font-size: 13px; }
