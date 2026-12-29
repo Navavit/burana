@@ -24,3 +24,6 @@ proposal/
 
 # งานวิเคราะห์ส่วนตัวของผู้ดูแล — เก็บในเครื่องเท่านั้น
 research/
+
+# wrangler local state
+gateway/.wrangler/
