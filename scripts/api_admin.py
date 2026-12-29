@@ -5,7 +5,8 @@
   python scripts/api_admin.py requests                    คำขอที่รอพิจารณา
   python scripts/api_admin.py approve <คำขอ> [--days 365]  อนุมัติ → ออก token (แสดงครั้งเดียว) + ร่างอีเมลตอบ
   python scripts/api_admin.py reject <คำขอ>
-  python scripts/api_admin.py issue <ชื่อแอป> --data api|db [--days 365]   ออก token โดยตรง (เช่น HEAT-SAFE, workflow ของ BURANA)
+  python scripts/api_admin.py issue <ชื่อแอป> --data api|db [--days 365] [--gh-secret owner/repo]
+      ออก token โดยตรง (เช่น HEAT-SAFE, workflow ของ BURANA) · --gh-secret: ใส่เป็น secret BURANA_TOKEN ของ repository นั้นเลย ไม่แสดง token
   python scripts/api_admin.py tokens                      token ที่ใช้งานอยู่ (ไม่มีตัว token — เก็บเฉพาะ hash)
   python scripts/api_admin.py revoke <hash 8 ตัวแรก>
 
@@ -63,12 +64,17 @@ def put(key, val):
     kv("PUT", f"values/{key}", data=json.dumps(val, ensure_ascii=False).encode())
 
 
-def issue(app, data, days, extra=None):
+def issue(app, data, days, extra=None, gh_secret=None):
     tok = secrets.token_urlsafe(32)
     h = hashlib.sha256(tok.encode()).hexdigest()
     exp = (dt.date.today() + dt.timedelta(days=days)).isoformat()
     put(f"tok:{h}", {"app": app, "scopes": SCOPES[data], "expires": exp, "issued": dt.date.today().isoformat(), **(extra or {})})
-    print(f"token ของ {app} (สิทธิ์ {data}, หมดอายุ {exp}) — แสดงครั้งเดียว:\n\n  {tok}\n\nhash: {h[:8]}")
+    if gh_secret:
+        import subprocess
+        subprocess.run(["gh", "secret", "set", "BURANA_TOKEN", "-R", gh_secret], input=tok, text=True, check=True)
+        print(f"token ของ {app} (สิทธิ์ {data}, หมดอายุ {exp}) → secret BURANA_TOKEN ของ {gh_secret} · hash: {h[:8]}")
+    else:
+        print(f"token ของ {app} (สิทธิ์ {data}, หมดอายุ {exp}) — แสดงครั้งเดียว:\n\n  {tok}\n\nhash: {h[:8]}")
     return tok, exp
 
 
@@ -80,7 +86,7 @@ def main(argv=None):
     a = sub.add_parser("approve"); a.add_argument("key"); a.add_argument("--days", type=int, default=365)
     a = sub.add_parser("reject"); a.add_argument("key")
     a = sub.add_parser("issue"); a.add_argument("app"); a.add_argument("--data", choices=SCOPES, required=True)
-    a.add_argument("--days", type=int, default=365)
+    a.add_argument("--days", type=int, default=365); a.add_argument("--gh-secret")
     sub.add_parser("tokens")
     a = sub.add_parser("revoke"); a.add_argument("hash")
     args = p.parse_args(argv)
@@ -102,7 +108,7 @@ def main(argv=None):
         kv("DELETE", f"values/{key}")
         print(f"{'อนุมัติ' if args.cmd == 'approve' else 'ปฏิเสธ'}แล้ว · ลบคำขอออกจากรายการ")
     elif args.cmd == "issue":
-        issue(args.app, args.data, args.days)
+        issue(args.app, args.data, args.days, gh_secret=args.gh_secret)
     elif args.cmd == "tokens":
         for k in keys("tok:"):
             t = get(k)

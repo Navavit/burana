@@ -47,11 +47,11 @@ workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release
    ถ้า URL ต่างจากค่าเริ่มต้น แก้ `GATEWAY` ใน `wxdb/remote.py` และ `<meta name="gateway">` ใน `web/api.html`
 5. **ผู้ดูแล** สร้าง Cloudflare API token (สิทธิ์ Workers KV Storage: Edit) ใส่ `.env`: `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_KV_ID` แล้วออก token
    ```
-   python scripts/api_admin.py issue "BURANA workflow" --data db     # → secret BURANA_TOKEN ของ repository burana
-   python scripts/api_admin.py issue "HEAT-SAFE Bangkok" --data api  # → secret BURANA_TOKEN ของแอป
+   python scripts/api_admin.py issue "BURANA workflow" --data db --gh-secret Navavit/burana
+   python scripts/api_admin.py issue "HEAT-SAFE Bangkok" --data api --gh-secret Navavit/Heat-Safe-BKK
    ```
-6. ตั้งค่า repository `burana`: variable `WXDB_REPO=Navavit/burana-data` · secrets `DATA_TOKEN`, `BURANA_TOKEN` → workflow เขียน/อ่านที่ repository ข้อมูลทันที
-7. ตั้งค่าแอป (เช่น HEAT-SAFE): secret `BURANA_TOKEN` · variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
+6. ตั้งค่า repository `burana`: variable `WXDB_REPO=Navavit/burana-data` · secret `DATA_TOKEN` (`BURANA_TOKEN` ตั้งแล้วในขั้น 5) → workflow เขียน/อ่านที่ repository ข้อมูลทันที
+7. ตั้งค่าแอป (เช่น HEAT-SAFE, secret ตั้งแล้วในขั้น 5): variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
 8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ): ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
 
 ## งานประจำของผู้ดูแล
