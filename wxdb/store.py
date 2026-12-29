@@ -7,7 +7,8 @@
       หลังรวมรายเดือน: ไฟล์เดียว  <table>__YYYY-MM.parquet  (ตัดรายการซ้ำตามคีย์หลักแล้ว)
 
 ไฟล์ Parquet บีบอัด zstd เรียงตามคีย์หลัก — DuckDB อ่านผ่าน HTTP range request เฉพาะคอลัมน์/ช่วงที่ต้องการ
-การอัปโหลดใช้ gh CLI (ใน GitHub Actions ใช้ GITHUB_TOKEN) ส่วนการอ่านไม่ต้องยืนยันตัวตน
+การอัปโหลดใช้ gh CLI ไปยัง release ของ WXDB_REPO (repository ข้อมูลแบบ private, token ใน GH_TOKEN)
+การอ่านผ่าน gateway ด้วย BURANA_TOKEN (wxdb/remote.py)
 """
 import hashlib
 import json
@@ -24,10 +25,10 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import schema
+from . import remote, schema
 
 REPO = os.environ.get("WXDB_REPO", "Navavit/burana")   # คงที่ แม้ถูกติดตั้งไปใช้ใน repository อื่น
-BASE_URL = f"https://github.com/{REPO}/releases/download"
+BASE_URL = remote.base_url()
 CATALOG_TAG = "db-catalog"
 
 
@@ -109,11 +110,10 @@ def delete_asset(tag, name):
 
 
 def download(tag, name, dest):
-    """ดาวน์โหลดไฟล์จาก release (URL สาธารณะ ไม่ต้องยืนยันตัวตน)"""
-    import requests
+    """ดาวน์โหลดไฟล์จาก release ผ่าน gateway (หรือ URL สาธารณะเดิมถ้าไม่มี token)"""
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with requests.get(f"{BASE_URL}/{tag}/{name}", stream=True, timeout=300) as r:
+    with remote.get(tag, name, stream=True) as r:
         r.raise_for_status()
         with open(dest, "wb") as fh:
             for chunk in r.iter_content(1 << 20):
@@ -125,7 +125,6 @@ def download(tag, name, dest):
 def load_manifest(fresh=None):
     """อ่าน manifest — ฝั่งเขียน (มี gh) อ่านผ่าน API เพื่อให้ได้ฉบับล่าสุดเสมอ
     ส่วน URL สาธารณะของ release อาจถูกแคชไว้หลายนาทีหลังแทนที่ไฟล์"""
-    import requests
     if fresh is None:
         fresh = shutil.which("gh") is not None and os.environ.get("WXDB_READONLY") != "1"
     if fresh:
@@ -134,7 +133,7 @@ def load_manifest(fresh=None):
             return {"files": []}
         r = gh("api", f"repos/{REPO}/releases/assets/{ids[0]}", "-H", "Accept: application/octet-stream")
         return json.loads(r.stdout)
-    r = requests.get(f"{BASE_URL}/{CATALOG_TAG}/manifest.json", timeout=60)
+    r = remote.get(CATALOG_TAG, "manifest.json", timeout=60)
     if r.status_code == 404:
         return {"files": []}
     r.raise_for_status()

@@ -14,6 +14,7 @@
 """
 import gzip
 import json
+import os
 import time
 from pathlib import Path
 
@@ -134,8 +135,24 @@ def update(archive, site_dir=None, cfg=None):
             api = Path(site_dir) / "data" / "api" / "v1" / "points"
             api.mkdir(parents=True, exist_ok=True)
             (api / f"{name}.json").write_bytes((pdir / "latest.json").read_bytes())
+        publish_api(pdir / "latest.json", f"{name}.json")
     if site_dir:
         mirror_api(site_dir)
+
+
+def publish_api(path, name):
+    """ส่งไฟล์ API ขึ้น release api-v1 ของ repository ข้อมูลแบบ private (อ่านผ่าน gateway ด้วย token)
+    ทำเฉพาะเมื่อตั้ง WXDB_REPO แล้ว — ก่อนย้ายข้อมูลยังใช้หน้าเว็บ data/api/v1/ ตามเดิม"""
+    repo = os.environ.get("WXDB_REPO")
+    if not repo or not Path(path).exists():
+        return
+    import shutil
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(shutil.copy(path, Path(d) / name))
+        r = subprocess.run(["gh", "release", "upload", "api-v1", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
+    print(f"API {name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}")
 
 
 API_RELEASE = "https://github.com/Navavit/burana/releases/download/api-v1"

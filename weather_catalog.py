@@ -433,9 +433,8 @@ def _ghcnh_stations(archive):
 
 def _manifest():
     try:
-        import requests                                 # อ่าน URL สาธารณะตรง ๆ (collect.yml ไม่ได้ติดตั้ง pyarrow)
-        repo = os.environ.get("GITHUB_REPOSITORY", "Navavit/burana")
-        r = requests.get(f"https://github.com/{repo}/releases/download/db-catalog/manifest.json", timeout=60)
+        from wxdb import remote                         # ไม่ต้องใช้ pyarrow (collect.yml ไม่ได้ติดตั้ง)
+        r = remote.get("db-catalog", "manifest.json", timeout=60)
         r.raise_for_status()
         return r.json()
     except Exception as e:                              # noqa: BLE001
@@ -566,9 +565,8 @@ def _sensors():
 def _inventory():
     """สรุปค่าตรวจวัดรายแหล่ง × ตัวแปร (python -m wxdb inventory สร้างไว้ใน db-catalog)"""
     try:
-        import requests
-        repo = os.environ.get("GITHUB_REPOSITORY", "Navavit/burana")
-        r = requests.get(f"https://github.com/{repo}/releases/download/db-catalog/inventory.json", timeout=60)
+        from wxdb import remote                         # ไม่ต้องใช้ pyarrow (collect.yml ไม่ได้ติดตั้ง)
+        r = remote.get("db-catalog", "inventory.json", timeout=60)
         r.raise_for_status()
         return r.json()
     except Exception as e:                              # noqa: BLE001 — ยังไม่มีไฟล์: หน้าเว็บซ่อนตาราง

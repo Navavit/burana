@@ -1,5 +1,7 @@
 """wxdb — ฐานข้อมูลอุตุนิยมวิทยาและแบบจำลองพยากรณ์อากาศของประเทศไทย (BURANA)
 
+ต้องมี token: ตั้ง BURANA_TOKEN (ขอที่ https://navavit.github.io/burana/api.html)
+
 ใช้งาน (ไม่ต้องดาวน์โหลดทั้งฐานข้อมูล — DuckDB อ่านเฉพาะคอลัมน์และช่วงที่ต้องการผ่าน HTTP):
 
     import wxdb
@@ -20,7 +22,7 @@ def connect(tables=None, months=None, cache_dir=None):
 
     import duckdb
 
-    from . import store
+    from . import remote, store
     man = store.load_manifest(fresh=False)
     con = duckdb.connect()
     con.sql("INSTALL httpfs; LOAD httpfs;")
@@ -28,13 +30,16 @@ def connect(tables=None, months=None, cache_dir=None):
         con.sql("SET enable_progress_bar = false;")
     except Exception:                                   # noqa: BLE001
         pass
+    if remote.token():
+        q = lambda v: "'" + v.replace("'", "''") + "'"  # noqa: E731
+        con.sql(f"CREATE SECRET burana (TYPE http, BEARER_TOKEN {q(remote.token())}, SCOPE {q(remote.GATEWAY)})")
     by_table = {}
     for f in man["files"]:
         if tables and f["table"] not in tables:
             continue
         if months and f["release"] != store.CATALOG_TAG and f["release"].removeprefix("db-") not in months:
             continue
-        url = f"{man['base_url']}/{f['release']}/{f['name']}"
+        url = f"{remote.base_url()}/{f['release']}/{f['name']}"
         if cache_dir:
             p = Path(cache_dir) / f["release"] / f["name"]
             if not p.exists():

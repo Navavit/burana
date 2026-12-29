@@ -1,0 +1,20 @@
+# deploy: npx wrangler deploy  (ในโฟลเดอร์ gateway/) — ขั้นตอนทั้งหมดใน docs/API.md
+name = "burana-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+DATA_REPO = "Navavit/burana-data"
+ORIGIN = "https://navavit.github.io"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "ใส่ id จาก: npx wrangler kv namespace create burana"
+
+[[ratelimits]]
+name = "RATE"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }   # ต่อแอป/ต่อ IP: 120 ครั้งต่อนาที
+
+[observability]
+enabled = true                           # บันทึกการใช้งาน (console.log) ใน Workers Logs

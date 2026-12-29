@@ -1,0 +1,68 @@
+# API และฐานข้อมูลแบบต้องใช้ token
+
+สถานะ: **โค้ดพร้อม รอเปิดใช้** (ขั้นตอนด้านล่าง) · ระหว่างนี้ API v1 บนหน้าเว็บและ release สาธารณะยังใช้ได้ตามเดิม
+
+## ภาพรวม
+
+```
+ผู้ใช้/แอป ──token──▶ gateway (Cloudflare Worker) ──▶ release ของ repository ข้อมูลแบบ private
+หน้าเว็บ api.html ──ฟอร์มขอใช้──▶ gateway /request ──▶ KV (ผู้ดูแลอนุมัติด้วย scripts/api_admin.py)
+workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release ของ repository ข้อมูล
+```
+
+- ข้อมูลทั้งหมด (ฐานข้อมูล wxdb `db-*` และไฟล์ API `api-v1`) อยู่ใน release ของ repository ข้อมูลแบบ private
+- gateway: `GET /<release>/<ไฟล์>` ตรวจ token แล้วส่งไฟล์ (รองรับ Range ให้ DuckDB อ่านบางส่วน) · `POST /request` รับคำขอใช้ — `gateway/worker.js`
+- token เก็บเฉพาะ hash ใน KV พร้อมชื่อแอป สิทธิ์ (`api` = release `api-*`, `db` = `api-*` + `db-*`) และวันหมดอายุ · เพิกถอนมีผลทันที
+- รูปแบบไฟล์ของ API v1 ไม่เปลี่ยน — เปลี่ยนเพียงที่อยู่ (`<gateway>/api-v1/...`) และต้องส่ง token
+- ผู้อ่าน: `wxdb` และ `weather_catalog` อ่านผ่าน gateway เมื่อมี `BURANA_TOKEN` (`wxdb/remote.py`) · ไม่มี token = URL สาธารณะเดิม (ใช้ได้จนปิด)
+- หน้าเว็บ BURANA ยังเปิดสาธารณะ (แผนที่ กราฟ ไฟล์แสดงผลใน `data/`) แต่ไม่ใช่ API
+
+ทดสอบ gateway: `node --test gateway/worker.test.mjs`
+
+## ค่าใช้จ่าย (ไม่มี ในระดับการใช้งานที่คาดไว้)
+
+| ส่วน | บริการ | เพดานของแบบไม่มีค่าใช้จ่าย |
+|---|---|---|
+| ที่เก็บข้อมูล | release ของ GitHub private repository | ไฟล์ละ < 2 GB (ปัจจุบันรวม ~1.6 GB) |
+| workflow ดึงข้อมูล | ยังรันใน repository สาธารณะนี้ | ไม่จำกัดนาที |
+| gateway + KV | Cloudflare Workers | 100,000 คำขอ/วัน · KV อ่าน 100,000/เขียน 1,000 ครั้ง/วัน |
+| GitHub API ของ gateway | — | 5,000 ครั้ง/ชม. (ลดด้วย cache รายชื่อไฟล์ 5 นาที และ URL ที่เซ็นแล้ว 4 นาที) |
+
+## ขั้นเปิดใช้
+
+ส่วนที่ต้องทำเอง (บัญชีและ token) ระบุว่า **ผู้ดูแล**
+
+1. **ผู้ดูแล** สร้าง repository ข้อมูลแบบ private เช่น `Navavit/burana-data` (มี README 1 ไฟล์ เพื่อให้มี branch main สำหรับ lock ของ manifest)
+2. **ผู้ดูแล** สร้าง fine-grained token 2 ชุด (Settings → Developer settings → Fine-grained tokens)
+   - `DATA_TOKEN`: repository `burana-data` → Contents: Read and write · repository `burana` → Actions: Read and write (ให้ twhist สั่งรอบต่อไปได้)
+   - `GATEWAY_GH_TOKEN`: repository `burana-data` เท่านั้น → Contents: Read-only
+3. คัดลอกข้อมูล: `scripts/migrate_releases.sh Navavit/burana Navavit/burana-data` (~1.6 GB รันซ้ำได้ ข้ามไฟล์ที่มีแล้ว — ปิด workflow `database.yml` ระหว่างคัดลอกรอบสุดท้าย)
+4. **ผู้ดูแล** สมัคร Cloudflare (แบบฟรี) แล้วในโฟลเดอร์ `gateway/`
+   ```
+   npx wrangler login
+   npx wrangler kv namespace create burana        # ใส่ id ใน wrangler.toml
+   npx wrangler secret put GH_TOKEN               # วาง GATEWAY_GH_TOKEN
+   npx wrangler deploy                            # ได้ URL https://burana-api.<subdomain>.workers.dev
+   ```
+   ถ้า URL ต่างจากค่าเริ่มต้น แก้ `GATEWAY` ใน `wxdb/remote.py` และ `<meta name="gateway">` ใน `web/api.html`
+5. **ผู้ดูแล** สร้าง Cloudflare API token (สิทธิ์ Workers KV Storage: Edit) ใส่ `.env`: `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_KV_ID` แล้วออก token
+   ```
+   python scripts/api_admin.py issue "BURANA workflow" --data db     # → secret BURANA_TOKEN ของ repository burana
+   python scripts/api_admin.py issue "HEAT-SAFE Bangkok" --data api  # → secret BURANA_TOKEN ของแอป
+   ```
+6. ตั้งค่า repository `burana`: variable `WXDB_REPO=Navavit/burana-data` · secrets `DATA_TOKEN`, `BURANA_TOKEN` → workflow เขียน/อ่านที่ repository ข้อมูลทันที
+7. ตั้งค่าแอป (เช่น HEAT-SAFE): secret `BURANA_TOKEN` · variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
+8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ): ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
+
+## งานประจำของผู้ดูแล
+
+```
+python scripts/api_admin.py requests                 # ดูคำขอ
+python scripts/api_admin.py approve <คำขอ>           # ออก token + ร่างอีเมล (ส่งเองทางอีเมลส่วนตัว)
+python scripts/api_admin.py tokens | revoke <hash>
+```
+
+## ข้อมูลที่มีเงื่อนไขห้ามเผยแพร่ต่อ (เช่น ข้อมูลตามข้อตกลงกับหน่วยงาน)
+
+ใช้ระบบเดียวกัน: เก็บใน release แยก (เช่น `lic-<แหล่ง>-*`) แล้วออก token ที่มีสิทธิ์ `lic-` เฉพาะแอปที่ข้อตกลงอนุญาต
+ผลประมวลที่จะแสดงบนหน้าเว็บสาธารณะต้องเป็นไปตามเงื่อนไขของแหล่งข้อมูล

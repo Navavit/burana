@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BURANA · API</title>
+  <meta name="title-en" content="BURANA · API">
+  <meta name="description" content="คู่มือ API และฐานข้อมูล wxdb ของ BURANA และแบบฟอร์มขอใช้ API · BURANA API and wxdb database guide, and API access request form">
+  <meta name="gateway" content="https://burana-api.navavit.workers.dev">
+  <link rel="icon" href="img/burana.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .api-page pre { background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 13px; }
+    .api-page td code, .api-page li code { font-size: 12.5px; }
+    .api-page th, .api-page td { text-align: left; vertical-align: top; padding: 6px 8px; }
+    .req-form { display: grid; gap: 10px; max-width: 560px; }
+    .req-form label { display: grid; gap: 4px; font-size: 14px; }
+    .req-form input, .req-form textarea, .req-form select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
+    .req-form .hp { position: absolute; left: -9999px; }
+    .req-form button { justify-self: start; }
+    #req-msg { min-height: 1.4em; }
+  </style>
+</head>
+<body class="data-page api-page">
+  <header class="top">
+    <div class="wrap top-row">
+      <div class="brand">
+        <a href="./"><img class="brand-mark" src="img/burana.svg" alt="BURANA หน้าหลัก" data-en-alt="BURANA home" width="44" height="44"></a>
+        <div>
+          <h1>BURANA <span class="brand-th">API</span></h1>
+          <p class="sub"><span lang="th">คู่มือการใช้ API และฐานข้อมูล wxdb · ขอใช้ API</span><span lang="en">API and wxdb database guide · request access</span></p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <a class="ghost back" href="./">← <span lang="th">หน้าหลัก</span><span lang="en">Home</span></a>
+        <button id="lang" class="ghost" type="button">EN</button></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="lead"><span lang="th">API และฐานข้อมูล wxdb ของ BURANA <b>ต้องใช้ token</b> ซึ่งขอได้โดยไม่มีค่าใช้จ่ายสำหรับงานวิจัย การศึกษา และหน่วยงานรัฐที่ไม่ใช่เชิงพาณิชย์
+      ด้วยแบบฟอร์มด้านล่าง ผู้ดูแลระบบพิจารณาและส่ง token ทางอีเมล</span><span lang="en">The BURANA API and wxdb database <b>require a token</b>, free for non-commercial research, education
+      and public agencies. Request one with the form below; the maintainer reviews it and sends the token by email.</span></p>
+
+    <section id="use">
+      <h2><span lang="th">วิธีเรียกใช้</span><span lang="en">How to call it</span></h2>
+      <p><span lang="th">ทุกคำขอส่ง token ใน header</span><span lang="en">Send the token in a header with every request</span>
+        <code>Authorization: Bearer &lt;token&gt;</code> <span lang="th">ไปยัง</span><span lang="en">to</span> <code class="gw"></code></p>
+      <pre>curl -H "Authorization: Bearer $BURANA_TOKEN" <span class="gw"></span>/api-v1/stations_bkk.json</pre>
+      <pre>import os, requests
+H = {"Authorization": f"Bearer {os.environ['BURANA_TOKEN']}"}
+idx = requests.get("<span class="gw"></span>/api-v1/stations_bkk.json", headers=H).json()</pre>
+      <p class="note"><span lang="th">เก็บ token เป็นความลับ: ใส่ใน environment หรือ secret ของ workflow เท่านั้น ห้ามใส่ในหน้าเว็บ JavaScript ฝั่งผู้ใช้ หรือ repository สาธารณะ</span>
+        <span lang="en">Keep the token secret: put it only in an environment variable or a workflow secret, never in a web page, browser JavaScript or a public repository.</span></p>
+    </section>
+
+    <section id="endpoints">
+      <h2>Endpoint</h2>
+      <table>
+        <thead><tr><th>URL</th><th><span lang="th">เนื้อหา</span><span lang="en">Content</span></th><th><span lang="th">ปรับปรุง</span><span lang="en">Updated</span></th></tr></thead>
+        <tbody>
+          <tr><td><code>/api-v1/bkk_subdistrict.json</code></td><td><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts</span></td><td>~6 <span lang="th">ชม.</span><span lang="en">h</span></td></tr>
+          <tr><td><code>/api-v1/stations_bkk.json</code></td><td><span lang="th">ดัชนีชุดสถานี กทม.: ค่าตรวจวัดรายชั่วโมง/รายวัน (2000–) และพยากรณ์ย้อนหลัง (2024–) — ไฟล์ข้อมูลอยู่ในช่อง <code>files</code></span><span lang="en">Bangkok station-set index: hourly/daily observations (2000–) and previous-run forecasts (2024–) — data file URLs are in <code>files</code></span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/api-v1/sites_tmd.json</code></td><td><span lang="th">รายชื่อสถานีกรมอุตุนิยมวิทยา</span><span lang="en">TMD station list</span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/db-…/&lt;file&gt;.parquet</code></td><td><span lang="th">ฐานข้อมูล wxdb ทั้งหมด (ต้องใช้ token สิทธิ์ฐานข้อมูล) — อ่านด้วยแพ็กเกจ <code>wxdb</code></span><span lang="en">The full wxdb database (needs a database token) — read it with the <code>wxdb</code> package</span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+        </tbody>
+      </table>
+      <p class="note"><span lang="th">รูปแบบของแต่ละเวอร์ชัน (v1) ไม่เปลี่ยนแบบไม่เข้ากัน — ถ้าต้องเปลี่ยนจะออกเวอร์ชันใหม่ · จำกัด 120 คำขอต่อนาทีต่อ token</span>
+        <span lang="en">A version's format (v1) never changes incompatibly — changes come as a new version · limit 120 requests per minute per token</span></p>
+      <h3><span lang="th">ฐานข้อมูล wxdb (Python/DuckDB)</span><span lang="en">wxdb database (Python/DuckDB)</span></h3>
+      <pre>pip install "git+https://github.com/Navavit/burana"
+export BURANA_TOKEN=...
+python -c "import wxdb; print(wxdb.connect(tables=['site']).sql('SELECT count(*) FROM site'))"</pre>
+      <p class="note"><span lang="th">โครงสร้างตาราง:</span><span lang="en">Table structure:</span> <a href="https://github.com/Navavit/burana/blob/main/docs/DATABASE.md" target="_blank" rel="noopener">docs/DATABASE.md</a></p>
+    </section>
+
+    <section id="request">
+      <h2><span lang="th">ขอใช้ API</span><span lang="en">Request access</span></h2>
+      <form class="req-form" id="req-form">
+        <label><span><span lang="th">ชื่อ–นามสกุล</span><span lang="en">Full name</span></span><input name="name" required maxlength="120" autocomplete="name"></label>
+        <label><span><span lang="th">หน่วยงาน</span><span lang="en">Organisation</span></span><input name="org" required maxlength="200" autocomplete="organization"></label>
+        <label><span><span lang="th">อีเมล (สำหรับส่ง token)</span><span lang="en">Email (to receive the token)</span></span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+        <label><span><span lang="th">ข้อมูลที่ต้องการ</span><span lang="en">Data needed</span></span>
+          <select name="data"><option value="api">API (JSON/CSV)</option><option value="db">API + wxdb</option></select></label>
+        <label><span><span lang="th">วัตถุประสงค์และการนำไปใช้</span><span lang="en">Purpose and intended use</span></span><textarea name="purpose" required maxlength="2000" rows="4"></textarea></label>
+        <label class="hp" aria-hidden="true">website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="note"><span lang="th">ข้อมูลในแบบฟอร์มใช้เพื่อพิจารณาคำขอและติดต่อกลับเท่านั้น ไม่เปิดเผย และลบภายใน 180 วัน</span>
+          <span lang="en">Form data is used only to review the request and reply; it is not published and is deleted within 180 days.</span></p>
+        <button class="ghost" type="submit"><span lang="th">ส่งคำขอ</span><span lang="en">Send request</span></button>
+        <p id="req-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section id="terms">
+      <h2><span lang="th">เงื่อนไขการใช้</span><span lang="en">Terms of use</span></h2>
+      <ul class="d-list" lang="th">
+        <li>1 token ต่อ 1 แอปหรือโครงการ ห้ามส่งต่อ · token มีอายุ 1 ปี ขอต่ออายุได้ · ผู้ดูแลเพิกถอนได้เมื่อใช้ผิดเงื่อนไข</li>
+        <li>อ้างอิงหน่วยงานต้นทางตามสัญญาอนุญาตของข้อมูลแต่ละชุด (ดูหน้า <a href="data.html">ข้อมูลและแหล่งที่มา</a>) · พยากรณ์จาก Open-Meteo ต้องแสดง “Weather data by Open-Meteo.com” (CC BY 4.0) และใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์</li>
+        <li>พยากรณ์มาจากโมเดลคอมพิวเตอร์ ไม่ใช่ประกาศทางการของหน่วยงานใด</li>
+      </ul>
+      <ul class="d-list" lang="en">
+        <li>One token per application or project; do not share it · tokens last 1 year and can be renewed · the maintainer may revoke a token that breaks these terms</li>
+        <li>Cite the source agency under each dataset's licence (see <a href="data.html">Data &amp; sources</a>) · Open-Meteo forecasts must show “Weather data by Open-Meteo.com” (CC BY 4.0) and are for non-commercial use only</li>
+        <li>Forecasts come from computer models and are not official announcements of any agency</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap foot"><p class="foot-org"><span class="inst-logos"><img src="img/logo-ku.png" alt="มหาวิทยาลัยเกษตรศาสตร์" data-en-alt="Kasetsart University" height="32"><img src="img/logo-sis.png" alt="วิทยาลัยบูรณาการศาสตร์" data-en-alt="School of Integrated Science" height="32"></span>
+      <span lang="th">BURANA (บูรณา) พัฒนาโดย วิทยาลัยบูรณาการศาสตร์ มหาวิทยาลัยเกษตรศาสตร์</span><span lang="en">BURANA is developed by the School of Integrated Science, Kasetsart University</span></p>
+    <p><a href="./">← <span lang="th">กลับหน้าหลัก</span><span lang="en">Back to home</span></a></p></footer>
+  <script src="i18n.js"></script>
+  <script>
+    "use strict";
+    initLang();
+    const GW = document.querySelector('meta[name="gateway"]').content;
+    document.querySelectorAll(".gw").forEach(e => { e.textContent = GW; });
+    document.getElementById("req-form").addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const f = ev.target, msg = document.getElementById("req-msg"), btn = f.querySelector("button");
+      btn.disabled = true;
+      msg.textContent = T("กำลังส่ง…", "Sending…");
+      try {
+        const r = await fetch(GW + "/request", {method: "POST", headers: {"content-type": "application/json"},
+          body: JSON.stringify(Object.fromEntries(new FormData(f)))});
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.status);
+        f.reset();
+        msg.textContent = T("ส่งคำขอแล้ว ผู้ดูแลจะตอบกลับทางอีเมล", "Request sent. The maintainer will reply by email.");
+      } catch (e) {
+        msg.textContent = T("ส่งไม่สำเร็จ: ", "Could not send: ") + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
