@@ -301,12 +301,12 @@
       <h2 id="h-about">ℹ️ <span lang="th">เกี่ยวกับระบบ</span><span lang="en">About</span></h2>
 
       <div class="about-hero">
-        <p lang="th">ระบบนี้<b>รวมพยากรณ์จากโมเดลอากาศของหน่วยงานทั่วโลกและของไทยไว้ในที่เดียว</b> แล้ว<b>คอยเทียบกับค่าที่วัดได้จริงในประเทศไทยอยู่ตลอด</b>
+        <p lang="th">BURANA เป็น<b>แพลตฟอร์มข้อมูล (data platform)</b> ที่<b>รวมพยากรณ์จากโมเดลอากาศของหน่วยงานทั่วโลกและของไทยไว้ในที่เดียว</b> แล้ว<b>คอยเทียบกับค่าที่วัดได้จริงในประเทศไทยอยู่ตลอด</b>
           เพื่อตอบว่า <i>“โมเดลไหนพยากรณ์ฝน อุณหภูมิ และความร้อนในพื้นที่ของเราได้แม่นที่สุด และไม่แน่นอนแค่ไหน”</i>
-          ระบบอื่นนำข้อมูลไปใช้ต่อได้ผ่านฐานข้อมูลและ API (ดูหน้าข้อมูล)</p>
-        <p lang="en">This system <b>brings forecasts from weather models of agencies around the world and in Thailand together in one place</b>, and <b>keeps checking them against real measurements in Thailand</b>,
+          แอปพลิเคชันอื่นนำข้อมูลไปใช้ต่อผ่านฐานข้อมูลและ API (ดูหัวข้อ 🔌 ด้านล่าง)</p>
+        <p lang="en">BURANA is a <b>data platform</b> that <b>brings forecasts from weather models of agencies around the world and in Thailand together in one place</b>, and <b>keeps checking them against real measurements in Thailand</b>,
           to answer <i>“which model forecasts rain, temperature and heat best for our area, and how uncertain is it?”</i>
-          Other systems can reuse the data through the database and API (see the data page).</p>
+          Applications reuse the data through the database and API (see 🔌 below).</p>
         <p class="muted" id="about-stats"></p>
       </div>
 
@@ -319,8 +319,8 @@
           <p lang="th">พยากรณ์แต่ละช่วงมีสถิติย้อนหลังกำกับไว้ คิดจากพยากรณ์ที่ออก <b>ก่อน</b> เกิดเหตุการณ์ เทียบกับค่าที่วัดได้จริง ในช่วงเวลาเดียวกับที่เห็นบนหน้าเว็บ</p>
           <p lang="en">Each forecast period shows its track record, based on forecasts published <b>before</b> the event and compared with real measurements, for the same periods shown on the page.</p></article>
         <article class="card"><h4><span lang="th">3. ฝนและความร้อนในเมือง</span><span lang="en">3. Rain and heat in the city</span></h4>
-          <p lang="th">ฝนฟ้าคะนองและความร้อนในเมืองต่างกันมากแม้ห่างกันไม่กี่กิโลเมตร ระบบจึงรวมโมเดลละเอียดสูง (TMD WRF 2 กม., HII 3 กม., Google ~5 กม.) เทียบกับเครื่องวัดฝนทุกเครื่องในกรุงเทพฯ และปริมณฑล และพยากรณ์ความร้อนรายเขต</p>
-          <p lang="en">Thunderstorms and heat in a city can differ a lot over a few kilometres. The system adds high-resolution models (TMD WRF 2 km, HII 3 km, Google ~5 km), checks them against every rain gauge in Bangkok and nearby provinces, and forecasts heat by district.</p></article>
+          <p lang="th">ฝนฟ้าคะนองและความร้อนในเมืองต่างกันมากแม้ห่างกันไม่กี่กิโลเมตร ระบบจึงรวมโมเดลละเอียดสูง (TMD WRF 2 กม., HII 3 กม., Google ~5 กม.) เทียบกับเครื่องวัดฝนทุกเครื่องในกรุงเทพฯ และปริมณฑล และเปิดพยากรณ์รายแขวงของกรุงเทพฯ ผ่าน API ให้แอปเตือนภัยความร้อนนำไปใช้</p>
+          <p lang="en">Thunderstorms and heat in a city can differ a lot over a few kilometres. The system adds high-resolution models (TMD WRF 2 km, HII 3 km, Google ~5 km), checks them against every rain gauge in Bangkok and nearby provinces, and serves Bangkok sub-district forecasts through an API for a heat-warning app.</p></article>
       </div>
 
       <h3>⚙️ <span lang="th">ระบบทำงานอย่างไร (อัตโนมัติ ประมาณทุกชั่วโมง)</span><span lang="en">How it works (automatic, about every hour)</span></h3>
@@ -330,6 +330,7 @@
         <li><b>เก็บค่าที่วัดได้</b><span>สถานีอุตุนิยมวิทยาทุกแห่ง (ทุก 3 ชม. และสรุป 07:00 น.), เครื่องวัดฝน ThaiWater ทุกเครื่อง, PM2.5 และรายงานจากผู้ใช้</span></li>
         <li><b>ตรวจความแม่น</b><span>จับคู่พยากรณ์ที่ออกก่อนเหตุการณ์กับค่าที่วัดได้ในช่วงเดียวกัน ทั้งแบบผู้ใช้ทั่วไปและแบบมาตรฐาน WMO</span></li>
         <li><b>เผยแพร่</b><span>หน้าเว็บ (GitHub Pages) อัปเดตทุกรอบ · ตั้งเวลารันด้วย cron-job.org และมีตารางเวลาของ GitHub เป็นตัวสำรอง</span></li>
+        <li><b>ให้แอปอื่นใช้</b><span>ฐานข้อมูล wxdb และ API (ไฟล์ JSON) ให้แอปพลิเคชันอ่านไปประมวลผลและแสดงผลต่อ</span></li>
       </ol>
       <ol class="flow" lang="en">
         <li><b>Collect forecasts</b><span>12 models and 6 ensembles (Open-Meteo), TMD WRF, Google Weather (Bangkok only), HII WRF-ROMS (once a day), recording when each model ran</span></li>
@@ -337,7 +338,33 @@
         <li><b>Collect measurements</b><span>Every weather station (every 3 h, plus the 07:00 daily summary), every ThaiWater rain gauge, PM2.5 and user reports</span></li>
         <li><b>Check accuracy</b><span>Match forecasts published before the event with measurements for the same period, both for everyday users and to the WMO standard</span></li>
         <li><b>Publish</b><span>The website (GitHub Pages) updates every cycle · runs are scheduled by cron-job.org, with GitHub's own schedule as a backup</span></li>
+        <li><b>Serve apps</b><span>The wxdb database and API (JSON files) let applications read the data and build on it</span></li>
       </ol>
+
+      <h3>🔌 <span lang="th">แพลตฟอร์ม API และแอปพลิเคชัน</span><span lang="en">Platform, API and applications</span></h3>
+      <div class="platform" role="img" aria-label="แหล่งข้อมูล → BURANA (รวบรวม ควบคุมคุณภาพ ฐานข้อมูล) → API และฐานข้อมูล → แอปพลิเคชัน" data-en-aria-label="Sources → BURANA (collect, quality control, database) → API and database → applications">
+        <div class="pf-box"><b><span lang="th">แหล่งข้อมูล</span><span lang="en">Sources</span></b><span lang="th">แบบจำลองพยากรณ์ · สถานีและโทรมาตร · ข้อมูลย้อนหลัง</span><span lang="en">Forecast models · stations and gauges · historical data</span></div>
+        <div class="pf-arrow" aria-hidden="true">→</div>
+        <div class="pf-box pf-core"><b>BURANA</b><span lang="th">รวบรวมอัตโนมัติ · ควบคุมคุณภาพ · ตรวจความแม่น · ฐานข้อมูลระยะยาว</span><span lang="en">Automatic collection · quality control · accuracy checks · long-term database</span></div>
+        <div class="pf-arrow" aria-hidden="true">→</div>
+        <div class="pf-box"><b>API · wxdb</b><span lang="th">ไฟล์ JSON ไม่ต้องใช้ key · ฐานข้อมูล Parquet</span><span lang="en">JSON files, no key · Parquet database</span></div>
+        <div class="pf-arrow" aria-hidden="true">→</div>
+        <div class="pf-box"><b><span lang="th">แอปพลิเคชัน</span><span lang="en">Applications</span></b><span>HEAT-SAFE Bangkok · <span lang="th">เว็บนี้ · งานวิจัย</span><span lang="en">this website · research</span></span></div>
+      </div>
+      <div class="cards">
+        <article class="card"><h4>API <small class="muted">v1</small></h4>
+          <ul class="api-list">
+            <li><a href="data/api/v1/points/bkk_subdistrict.json"><code>data/api/v1/points/bkk_subdistrict.json</code></a><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ (ทุก ~6 ชม.)</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts (every ~6 h)</span></li>
+            <li><a href="data/national.json"><code>data/national.json</code></a><span lang="th">พยากรณ์รายจังหวัด และความแม่นรายสถานี/รายภาค</span><span lang="en">Forecast by province, and accuracy by station/region</span></li>
+            <li><a href="data/catalog.json"><code>data/catalog.json</code></a><span lang="th">รายการชุดข้อมูล แบบจำลอง และจำนวนค่าตรวจวัด</span><span lang="en">Datasets, models and measurement counts</span></li>
+            <li><code>wxdb</code> <span lang="th">ฐานข้อมูลทั้งหมด อ่านด้วย Python/DuckDB</span><span lang="en">the full database, read with Python/DuckDB</span> (<a id="about-dbdocs" target="_blank" rel="noopener">DATABASE.md</a>)</li>
+          </ul></article>
+        <article class="card"><h4><span lang="th">แอปพลิเคชันที่ใช้แพลตฟอร์มนี้</span><span lang="en">Applications built on it</span></h4>
+          <p><a href="https://navavit.github.io/heatsafe-app/" target="_blank" rel="noopener"><b>🌡️ HEAT-SAFE Bangkok</b></a></p>
+          <p lang="th">พยากรณ์ภัยความร้อนรายเขตและรายแขวง กรุงเทพมหานคร: อ่านพยากรณ์รายแขวงจาก API ของ BURANA แล้วปรับแก้ด้วยผลทดสอบย้อนหลัง จัดระดับเตือนตามเกณฑ์ กทม. และสรุปเป็นภาพรายวัน</p>
+          <p lang="en">Heat forecast by district and sub-district, Bangkok: reads sub-district forecasts from the BURANA API, corrects them with a back-test, assigns Bangkok warning levels and makes a daily summary image.</p>
+          <p class="note"><a href="https://github.com/Navavit/heatsafe-app" target="_blank" rel="noopener">GitHub</a></p></article>
+      </div>
 
       <h3>🧭 <span lang="th">หน้าเว็บมีอะไรบ้าง</span><span lang="en">What is on the page</span></h3>
       <ul class="about-list" lang="th">

@@ -266,6 +266,7 @@ async function showAbout(on) {
   if (repo) {
     $("about-docs").href = `https://github.com/${repo}/blob/main/docs/MODELS.md`;
     $("about-repo").href = `https://github.com/${repo}`;
+    $("about-dbdocs").href = `https://github.com/${repo}/blob/main/docs/DATABASE.md`;
   }
   if (!state.meta) state.meta = await getJSON("data/meta.json").catch(() => null);
   const M = state.meta;

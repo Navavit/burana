@@ -415,3 +415,14 @@ body.nat-mode .steps, body.nat-mode .timebase { display: none; }
 .v-diff summary::-webkit-details-marker { display: none; }
 .v-diff[open] { flex-basis: 100%; }
 .v-diff p { margin: 4px 0 0; line-height: 1.6; }
+/* แพลตฟอร์ม → API → แอปพลิเคชัน (เกี่ยวกับระบบ) */
+.platform { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 4px 0 12px; }
+.pf-box { flex: 1 1 160px; background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring); padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
+.pf-box b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 2px; }
+.pf-core { box-shadow: 0 0 0 2px var(--series-1); }
+.pf-arrow { align-self: center; color: var(--muted); font-size: 20px; }
+@media (max-width: 760px) { .pf-arrow { transform: rotate(90deg); flex-basis: 100%; text-align: center; } }
+.api-list { padding-left: 18px; margin: 6px 0 0; font-size: 13.5px; }
+.api-list li { margin-bottom: 6px; }
+.api-list li > span { display: block; color: var(--ink-2); }
+.api-list code { font-size: 12.5px; }
