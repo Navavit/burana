@@ -9,6 +9,7 @@
 #           รอบละไม่เกิน 2,000 หน่วยโควตา (รวม ~4,000/วัน ให้เหลือโควตาฟรีสำหรับ collect.yml) เมื่อครบแล้วเหลือแค่เดือนใหม่
 #     mlwp  พยากรณ์จากโมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora; AWS Open Data) ณ สถานีกรมอุตุฯ
 #           รอบละ 30 นาที ทำต่อจากที่ค้าง (สั่งเองด้วย task mlwp, args --minutes 100 เพื่อเร่งเติมย้อนหลัง)
+#     api   API v1 ของชุดสถานี (release api-v1): ค่าตรวจวัดรายชั่วโมง/รายวันของปีปัจจุบัน + Previous Runs เดือนที่ขาด (≤ 1,500 หน่วย)
 #     twhist ค่าตรวจวัดย้อนหลังจาก ThaiWater (ฝนรายวันทุกเครื่อง + อุณหภูมิ/ความชื้น/ความกดอากาศรายชั่วโมง) ก.ค. 2555 –
 #           เดือนล่าสุดที่ครบ รอบละ 30 นาที ทำต่อจากที่ค้าง (สั่งเองด้วย task twhist, args --minutes 90 เพื่อเร่ง)
 #   วันที่ 3 ของทุกเดือน 02:40 UTC
@@ -30,7 +31,7 @@ on:
       task:
         description: "งานที่ต้องการรัน"
         type: choice
-        options: [daily, grid, points, etl, qc, prevruns, mlwp, twhist, twqc, sensor, inventory, pack, prune, catalog, history, reanalysis]
+        options: [daily, grid, points, etl, qc, prevruns, mlwp, twhist, twqc, sensor, api, inventory, pack, prune, catalog, history, reanalysis]
         default: daily
       args:
         description: "อาร์กิวเมนต์เพิ่มเติม เช่น --month 2026-10 หรือ --from 2026-10-01 --to 2026-10-05"
@@ -51,7 +52,7 @@ env:
 
 jobs:
   daily:
-    if: contains(fromJSON('["daily","grid","points","etl","qc","prevruns","mlwp","twhist","twqc","sensor","inventory","catalog"]'), github.event_name == 'schedule' && (github.event.schedule == '40 2 3 * *' && 'monthly' || 'daily') || inputs.task)
+    if: contains(fromJSON('["daily","grid","points","etl","qc","prevruns","mlwp","twhist","twqc","sensor","api","inventory","catalog"]'), github.event_name == 'schedule' && (github.event.schedule == '40 2 3 * *' && 'monthly' || 'daily') || inputs.task)
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.task == 'twhist' && 350 || 120 }}
     steps:
@@ -124,6 +125,10 @@ jobs:
       - name: QC ค่าตรวจวัด ThaiWater ย้อนหลัง (สั่งรันเอง สำหรับเดือนที่ดึงก่อนมี QC)
         if: env.WXDB_TASK == 'twqc'
         run: python -m wxdb twqc --minutes 300 ${{ inputs.args }}
+
+      - name: API v1 ของชุดสถานี (ค่าตรวจวัด + Previous Runs) สำหรับแอปพลิเคชัน
+        if: ${{ !cancelled() && (env.WXDB_TASK == 'daily' || env.WXDB_TASK == 'api') }}
+        run: python -m wxdb api --budget 1500 ${{ env.WXDB_TASK == 'api' && inputs.args || '' }}
 
       - name: สรุปค่าตรวจวัดรายแหล่ง × ตัวแปร สำหรับหน้าแหล่งข้อมูล
         if: ${{ !cancelled() && (env.WXDB_TASK == 'daily' || env.WXDB_TASK == 'inventory') }}

@@ -19,14 +19,14 @@
 
 **BURANA เป็นแพลตฟอร์มข้อมูล (data platform):** รวบรวม ควบคุมคุณภาพ และจัดเก็บข้อมูลอากาศและแบบจำลองพยากรณ์ของประเทศไทย
 แล้วเปิดให้ใช้ผ่าน **API** และ**ฐานข้อมูล wxdb** ไม่ผูกกับโครงการใดโครงการหนึ่ง
-แอปพลิเคชันอ่านข้อมูลผ่าน API หรือ `wxdb.connect()` แล้วพัฒนาต่อใน repository ของตนเอง —
+แอปพลิเคชันอ่านข้อมูลผ่าน API เท่านั้น (งานวิเคราะห์/วิจัยใช้ `wxdb.connect()` ได้) แล้วพัฒนาต่อใน repository ของตนเอง — ถ้าแอปต้องการข้อมูลที่ยังไม่มี ให้เพิ่ม endpoint ใน API ·
 ข้อมูลเฉพาะของแอป (เช่น ค่าปรับแก้ เกณฑ์เตือน ดัชนีความเปราะบาง หรือพื้นที่เป้าหมาย) ไม่จัดเก็บใน repository นี้
 
 **แอปพลิเคชันที่ใช้แพลตฟอร์มนี้**
 
 | แอป | ใช้อะไรจาก BURANA | หน้าเว็บ / โค้ด |
 |---|---|---|
-| 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · ค่าตรวจวัดสถานี (wxdb) สำหรับทดสอบย้อนหลัง | [navavit.github.io/Heat-Safe-BKK](https://navavit.github.io/Heat-Safe-BKK/) · [Navavit/Heat-Safe-BKK](https://github.com/Navavit/Heat-Safe-BKK) |
+| 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · API ชุดสถานี กทม. (ค่าตรวจวัด + พยากรณ์ย้อนหลัง) สำหรับทดสอบย้อนหลัง — ผ่าน API เท่านั้น | [navavit.github.io/Heat-Safe-BKK](https://navavit.github.io/Heat-Safe-BKK/) · [Navavit/Heat-Safe-BKK](https://github.com/Navavit/Heat-Safe-BKK) |
 | หน้าเว็บ BURANA — พยากรณ์หลายแบบจำลองและความแม่น | ทุกส่วน | [navavit.github.io/burana](https://navavit.github.io/burana/) |
 
 **API** (ไฟล์ JSON บน GitHub Pages ปรับปรุงอัตโนมัติ ไม่ต้องใช้ key · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v1 ทับ):
@@ -34,6 +34,8 @@
 | endpoint | เนื้อหา | ความถี่ |
 |---|---|---|
 | [`data/api/v1/points/bkk_subdistrict.json`](https://navavit.github.io/burana/data/api/v1/points/bkk_subdistrict.json) | ค่ารายวันต่อแบบจำลอง 7 วัน ณ 180 แขวง กทม.: `columns` = code, model, date, lead_day, tmax, tmin, rh_min, hi_max_raw, rain · `points` = พิกัด · `models` = ชื่อ ชนิด ขนาดกริด | ทุก ~6 ชม. |
+| [`data/api/v1/stations_bkk.json`](https://navavit.github.io/burana/data/api/v1/stations_bkk.json) | ดัชนีชุดสถานี กทม. (synop กรมอุตุฯ 7 แห่ง + METAR 2 สนามบิน): รายชื่อสถานี และ URL ไฟล์ `hourly` / `daily` รายปี (2000–, observation_best) และ `prevruns` รายเดือน (Open-Meteo Previous Runs T/RH ล่วงหน้า 1–7 วัน, 2024–) ใน release `api-v1` | ทุกวัน |
+| [`data/api/v1/sites_tmd.json`](https://navavit.github.io/burana/data/api/v1/sites_tmd.json) | สถานีกรมอุตุนิยมวิทยาทั้งหมด: wmo, ชื่อ, จังหวัด, พิกัด | ทุกวัน |
 | [`data/national.json`](https://navavit.github.io/burana/data/national.json) | พยากรณ์รายจังหวัดและความถูกต้องรายสถานี/รายภาค | ทุก ~6 ชม. / ทุกชั่วโมง |
 | [`data/catalog.json`](https://navavit.github.io/burana/data/catalog.json) | แค็ตตาล็อกชุดข้อมูล แบบจำลอง และสรุปค่าตรวจวัด | ทุกชั่วโมง |
 

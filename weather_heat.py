@@ -134,6 +134,25 @@ def update(archive, site_dir=None, cfg=None):
             api = Path(site_dir) / "data" / "api" / "v1" / "points"
             api.mkdir(parents=True, exist_ok=True)
             (api / f"{name}.json").write_bytes((pdir / "latest.json").read_bytes())
+    if site_dir:
+        mirror_api(site_dir)
+
+
+API_RELEASE = "https://github.com/Navavit/burana/releases/download/api-v1"
+API_INDEXES = ("sites_tmd.json", "stations_bkk.json")         # สร้างโดย python -m wxdb api (database.yml)
+
+
+def mirror_api(site_dir):
+    """คัดลอกดัชนี API สถานี (ไฟล์ข้อมูลอยู่ใน release api-v1) ขึ้นหน้าเว็บ data/api/v1/ — ไม่ต้องใช้ duckdb"""
+    api = Path(site_dir) / "data" / "api" / "v1"
+    api.mkdir(parents=True, exist_ok=True)
+    for n in API_INDEXES:
+        try:
+            r = core.SESSION.get(f"{API_RELEASE}/{n}", timeout=60)
+            r.raise_for_status()
+            (api / n).write_bytes(r.content)
+        except Exception as e:                              # noqa: BLE001 — ยังไม่มีไฟล์: ข้าม
+            print(f"⚠️ API {n}: {e}")
 
 
 if __name__ == "__main__":
