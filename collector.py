@@ -35,7 +35,7 @@ def cmd_run(args):
             weather_verify.update(args.export_dir, core.resolve_locations(), site_dir=getattr(args, "site_dir", None))
         except Exception as e:
             print(f"⚠️ verification: {e}")
-        # พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.): ดึงใหม่ทุก ~6 ชม. เปิดเป็น API data/api/v1/points/
+        # พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.): ดึงใหม่ทุก ~6 ชม. เปิดเป็น API api-v1/bkk_subdistrict.json (ผ่าน gateway)
         import weather_heat
         try:
             weather_heat.update(args.export_dir, site_dir=getattr(args, "site_dir", None))

@@ -3,7 +3,7 @@
 python -m wxdb api                    ปีปัจจุบัน (และปีก่อนในเดือน ม.ค.) + พยากรณ์ย้อนหลังเดือนที่ยังขาด/เดือนปัจจุบัน
 python -m wxdb api --all              ทุกปีตั้งแต่ YEAR0 (ครั้งแรก)
 
-ไฟล์ข้อมูลอยู่ใน release "api-v1" (URL สาธารณะ) · ดัชนีอยู่บนหน้าเว็บ data/api/v1/ (weather_heat.mirror_api คัดลอกจาก release ทุกรอบของ collector)
+ไฟล์ข้อมูลและดัชนีอยู่ใน release "api-v1" ของ repository ข้อมูล · อ่านผ่าน gateway ด้วย token (wxdb/remote.py)
   sites_tmd.json                         สถานีกรมอุตุนิยมวิทยาทั้งหมด (wmo, name, province, lat, lon)
   stations_<set>.json                    ดัชนีชุดสถานี: สถานี คอลัมน์ และ URL ของไฟล์รายปี/รายเดือน
   stations_<set>_hourly_<YYYY>.csv.gz    ค่าตรวจวัดรายชั่วโมง (observation_best) เวลา UTC
@@ -160,7 +160,7 @@ def run(all_years=False, budget=1500, dry_run=False):
     from . import connect
     now = pd.Timestamp.now(tz="UTC")
     years = range(YEAR0, now.year + 1) if all_years else sorted({now.year} | ({now.year - 1} if now.month == 1 else set()))
-    store.ensure_release(TAG, "API v1 (ไฟล์ข้อมูล)", "ไฟล์ของ API v1 สำหรับแอปพลิเคชัน — ดัชนีอยู่ที่ https://navavit.github.io/burana/data/api/v1/")
+    store.ensure_release(TAG, "API v1 (ไฟล์ข้อมูล)", "ไฟล์ของ API v1 สำหรับแอปพลิเคชัน — อ่านผ่าน gateway ด้วย token (https://navavit.github.io/burana/api.html)")
     have = {a["name"] for a in store.list_assets(TAG)}
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)

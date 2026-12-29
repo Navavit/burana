@@ -131,13 +131,7 @@ def update(archive, site_dir=None, cfg=None):
                     d.assign(issued=now.strftime("%Y-%m-%d %H:%M"))[COLUMNS + ["issued"]].round(2).to_csv(fh, index=False)
             (pdir / "last_run.txt").write_text(str(time.time()))
             print(f"จุด {name}: {len(pts)} จุด · {d.model.nunique()} แบบจำลอง · {now:%Y-%m-%d %H:%M}")
-        if site_dir and (pdir / "latest.json").exists():
-            api = Path(site_dir) / "data" / "api" / "v1" / "points"
-            api.mkdir(parents=True, exist_ok=True)
-            (api / f"{name}.json").write_bytes((pdir / "latest.json").read_bytes())
-        publish_api(pdir / "latest.json", f"{name}.json")
-    if site_dir:
-        mirror_api(site_dir)
+        publish_api(pdir / "latest.json", f"{name}.json")   # API อยู่หลัง gateway เท่านั้น (ไม่คัดลอกขึ้นหน้าเว็บ)
 
 
 def publish_api(path, name):
@@ -153,23 +147,6 @@ def publish_api(path, name):
         f = Path(shutil.copy(path, Path(d) / name))
         r = subprocess.run(["gh", "release", "upload", "api-v1", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
     print(f"API {name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}")
-
-
-API_RELEASE = "https://github.com/Navavit/burana/releases/download/api-v1"
-API_INDEXES = ("sites_tmd.json", "stations_bkk.json")         # สร้างโดย python -m wxdb api (database.yml)
-
-
-def mirror_api(site_dir):
-    """คัดลอกดัชนี API สถานี (ไฟล์ข้อมูลอยู่ใน release api-v1) ขึ้นหน้าเว็บ data/api/v1/ — ไม่ต้องใช้ duckdb"""
-    api = Path(site_dir) / "data" / "api" / "v1"
-    api.mkdir(parents=True, exist_ok=True)
-    for n in API_INDEXES:
-        try:
-            r = core.SESSION.get(f"{API_RELEASE}/{n}", timeout=60)
-            r.raise_for_status()
-            (api / n).write_bytes(r.content)
-        except Exception as e:                              # noqa: BLE001 — ยังไม่มีไฟล์: ข้าม
-            print(f"⚠️ API {n}: {e}")
 
 
 if __name__ == "__main__":
