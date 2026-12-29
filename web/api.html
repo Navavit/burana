@@ -40,8 +40,8 @@
 
   <main class="wrap">
     <p class="lead"><span lang="th">API และฐานข้อมูล wxdb ของ BURANA <b>ต้องใช้ token</b> ·
-      <b>ขณะนี้ปิดรับคำขอชั่วคราว</b> API เปิดให้ใช้เฉพาะแอปพลิเคชัน HEAT-SAFE Bangkok หากสนใจใช้ข้อมูล โปรด<a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">ติดต่อผู้ดูแลระบบ</a></span><span lang="en">The BURANA API and wxdb database <b>require a token</b> ·
-      <b>requests are temporarily closed</b>: the API currently serves only the HEAT-SAFE Bangkok application. If you are interested in the data, please <a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">contact the maintainer</a>.</span></p>
+      <b>ขณะนี้ปิดรับคำขอชั่วคราว</b> หากสนใจใช้ข้อมูล โปรด<a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">ติดต่อผู้ดูแลระบบ</a></span><span lang="en">The BURANA API and wxdb database <b>require a token</b> ·
+      <b>requests are temporarily closed</b>. If you are interested in the data, please <a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">contact the maintainer</a>.</span></p>
 
     <section id="use">
       <h2><span lang="th">วิธีเรียกใช้</span><span lang="en">How to call it</span></h2>
@@ -78,9 +78,7 @@ python -c "import wxdb; print(wxdb.connect(tables=['site']).sql('SELECT count(*)
     <section id="request">
       <h2><span lang="th">ขอใช้ API</span><span lang="en">Request access</span></h2>
       <div class="card" id="req-closed"><p><b><span lang="th">🔧 ปิดรับคำขอชั่วคราว</span><span lang="en">🔧 Requests temporarily closed</span></b></p>
-        <p><span lang="th">ระหว่างปรับปรุงระบบ API เปิดให้ใช้เฉพาะแอปพลิเคชัน <a href="https://navavit.github.io/Heat-Safe-BKK/" target="_blank" rel="noopener">HEAT-SAFE Bangkok</a>
-          หากหน่วยงานของท่านสนใจใช้ข้อมูล โปรดติดต่อ</span><span lang="en">While the system is being improved, the API serves only the <a href="https://navavit.github.io/Heat-Safe-BKK/" target="_blank" rel="noopener">HEAT-SAFE Bangkok</a> application.
-          If your organisation is interested in the data, please contact us via</span>
+        <p><span lang="th">ระบบอยู่ระหว่างปรับปรุง หากหน่วยงานของท่านสนใจใช้ข้อมูล โปรดติดต่อ</span><span lang="en">The system is being improved. If your organisation is interested in the data, please contact us via</span>
           <a href="https://github.com/Navavit/burana/discussions" target="_blank" rel="noopener">GitHub Discussions</a>
           <span lang="th">(ต้องมีบัญชี GitHub · ข้อความเป็นสาธารณะ โปรดอย่าใส่ข้อมูลส่วนตัว)</span><span lang="en">(needs a GitHub account · posts are public, please do not include personal details)</span></p></div>
       <form class="req-form" id="req-form" hidden>
