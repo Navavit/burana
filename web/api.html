@@ -48,9 +48,10 @@
       <p><span lang="th">ทุกคำขอส่ง token ใน header</span><span lang="en">Send the token in a header with every request</span>
         <code>Authorization: Bearer &lt;token&gt;</code> <span lang="th">ไปยัง</span><span lang="en">to</span> <code class="gw"></code></p>
       <pre>curl -H "Authorization: Bearer $BURANA_TOKEN" <span class="gw"></span>/api-v1/stations_bkk.json</pre>
-      <pre>import os, requests
-H = {"Authorization": f"Bearer {os.environ['BURANA_TOKEN']}"}
-idx = requests.get("<span class="gw"></span>/api-v1/stations_bkk.json", headers=H).json()</pre>
+      <pre>import os, requests, pandas as pd
+H = {"Authorization": f"Bearer {os.environ['BURANA_TOKEN']}", "User-Agent": "my-app"}
+idx = requests.get("<span class="gw"></span>/api-v1/stations_bkk.json", headers=H).json()
+df = pd.read_csv(idx["daily"]["files"]["2020"], storage_options=H)   # pandas: ใส่ User-Agent ด้วย</pre>
       <p class="note"><span lang="th">เก็บ token เป็นความลับ: ใส่ใน environment หรือ secret ของ workflow เท่านั้น ห้ามใส่ในหน้าเว็บ JavaScript ฝั่งผู้ใช้ หรือ repository สาธารณะ</span>
         <span lang="en">Keep the token secret: put it only in an environment variable or a workflow secret, never in a web page, browser JavaScript or a public repository.</span></p>
     </section>
