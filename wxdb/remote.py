@@ -7,7 +7,7 @@
 """
 import os
 
-GATEWAY = os.environ.get("BURANA_GATEWAY", "https://burana-api.navavit.workers.dev").rstrip("/")
+GATEWAY = os.environ.get("BURANA_GATEWAY", "https://burana-api.navavit-pon.workers.dev").rstrip("/")
 PUBLIC = "https://github.com/Navavit/burana/releases/download"   # shortcut: ลบเมื่อปิด release สาธารณะแล้ว
 
 

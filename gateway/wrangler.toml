@@ -10,7 +10,7 @@ REQUESTS_OPEN = "0"                      # "1" = เปิดรับคำข�
 
 [[kv_namespaces]]
 binding = "KV"
-id = "ใส่ id จาก: npx wrangler kv namespace create burana"
+id = "f91bf0ec4c6c42f69db4cd2945cae1b3"
 
 [[ratelimits]]
 name = "RATE"
