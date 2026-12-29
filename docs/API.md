@@ -1,6 +1,6 @@
 # API และฐานข้อมูลแบบต้องใช้ token
 
-สถานะ: **โค้ดพร้อม รอเปิดใช้** (ขั้นตอนด้านล่าง) · ระหว่างนี้ API v1 บนหน้าเว็บและ release สาธารณะยังใช้ได้ตามเดิม
+สถานะ: **เปิดใช้แล้ว 30 ธ.ค. 2569** (ขั้น 1–7) — gateway `https://burana-api.navavit-pon.workers.dev` · HEAT-SAFE และ workflow ใช้ token แล้ว · เหลือขั้น 8 (ระหว่างนี้ API v1 บนหน้าเว็บและ release สาธารณะยังใช้ได้)
 
 ## ภาพรวม
 
@@ -52,7 +52,7 @@ workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release
    ```
 6. ตั้งค่า repository `burana`: variable `WXDB_REPO=Navavit/burana-data` · secret `DATA_TOKEN` (`BURANA_TOKEN` ตั้งแล้วในขั้น 5) → workflow เขียน/อ่านที่ repository ข้อมูลทันที
 7. ตั้งค่าแอป (เช่น HEAT-SAFE, secret ตั้งแล้วในขั้น 5): variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
-8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ): ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
+8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ) · พร้อมกัน: Regenerate GitHub token `burana DATA_TOKEN`, `burana GATEWAY read-only`, `cron-job.org burana` ให้มีวันหมดอายุ (ตอนนี้ไม่มี) แล้ววางใหม่ใน secret `DATA_TOKEN`, `wrangler secret put GH_TOKEN` และ header ของ cron-job.org · ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
 
 ## เปิด/ปิดรับคำขอ
 
