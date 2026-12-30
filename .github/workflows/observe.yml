@@ -12,6 +12,9 @@ permissions:
   contents: write
   issues: write
 
+env:
+  DATA_REMOTE: https://x-access-token:${{ secrets.DATA_TOKEN }}@github.com/${{ vars.WXDB_REPO }}.git   # branch data อยู่ใน repository ข้อมูลแบบ private
+
 # คิวแยกต่อ issue ไม่ใช้กลุ่ม data-branch ร่วมกับรอบดึงข้อมูล: ในกลุ่มเดียวกัน GitHub ให้รอคิวได้ทีละรอบ
 # งานบันทึกฝนที่รออยู่จึงถูกยกเลิกเมื่อรอบดึงข้อมูลรอบถัดไปเข้าคิว · การ push ชนกันใช้ pull --rebase ใน push_data.sh
 concurrency:
@@ -28,6 +31,8 @@ jobs:
       ISSUE: ${{ github.event.issue.number }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # ไม่ส่ง token ของ repo นี้ไปกับ DATA_REMOTE
 
       - uses: actions/setup-python@v6
         with:

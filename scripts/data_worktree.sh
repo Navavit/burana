@@ -3,8 +3,8 @@
 set -euo pipefail
 git config --global user.name "github-actions[bot]"
 git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-if git ls-remote --exit-code --heads origin data > /dev/null; then
-  git fetch --depth=1 origin data
+if git ls-remote --exit-code --heads "${DATA_REMOTE:-origin}" data > /dev/null; then
+  git fetch --depth=1 "${DATA_REMOTE:-origin}" data
   git worktree add --detach archive FETCH_HEAD
 else
   git worktree add --detach archive HEAD

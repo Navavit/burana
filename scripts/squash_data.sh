@@ -9,5 +9,5 @@ before=$(git rev-list --count HEAD 2>/dev/null || echo "?")
 git checkout -q --orphan squashed
 git add -A
 git commit -qm "data: ยุบประวัติ $(date -u +%Y-%m-%d) — ข้อมูลก่อนหน้าอยู่ในฐานข้อมูล wxdb (GitHub Releases)"
-git push -q --force origin squashed:data
+git push -q --force "${DATA_REMOTE:-origin}" squashed:data
 echo "branch data: ${before} commit (ในสำเนาตื้น) → 1 commit · ขนาดไฟล์ $(du -sh --exclude=.git . 2>/dev/null | cut -f1)"

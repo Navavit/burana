@@ -81,7 +81,7 @@ flowchart LR
 
 | ขั้นตอน | ความถี่ | โปรแกรม | ผลลัพธ์ |
 |---|---|---|---|
-| เก็บข้อมูลและตรวจสอบ | ทุกชั่วโมง | `collector.py run` (`collect.yml`) | branch `data`, หน้าเว็บ |
+| เก็บข้อมูลและตรวจสอบ | ทุกชั่วโมง | `collector.py run` (`collect.yml`) | branch `data` (repository ข้อมูลแบบ private), หน้าเว็บ |
 | พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.) | ทุก ~6 ชั่วโมง | `weather_heat.py` | API `api-v1/bkk_subdistrict.json`, ตาราง `forecast_district` |
 | พยากรณ์รายจังหวัดและความถูกต้องรายสถานีทั่วประเทศ | ทุก ~6 ชั่วโมง / ทุกชั่วโมง | `weather_national.py` | `national.json`, ค่ารายวันต่อแบบจำลอง |
 | พยากรณ์กริดทั่วประเทศ (0.25°) | วันละ 2 รอบ | `python -m wxdb grid` (`database.yml`) | ตาราง `forecast_grid` |

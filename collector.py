@@ -13,6 +13,7 @@
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -89,7 +90,9 @@ def _git(*a, check=True):
 def cmd_sync(args):
     """ดึง branch data จาก GitHub มาไว้ที่ archive/ (git worktree) แล้วนำเข้า SQLite"""
     archive = core.ROOT / "archive"
-    r = _git("fetch", "-q", "origin", "+refs/heads/data:refs/remotes/origin/data", check=False)
+    # branch data อยู่ใน repository ข้อมูลแบบ private (ใช้สิทธิ์ git ของเครื่องนี้)
+    remote = os.environ.get("DATA_REMOTE") or f"https://github.com/{os.environ.get('WXDB_REPO', 'Navavit/burana-data')}.git"
+    r = _git("fetch", "-q", remote, "+refs/heads/data:refs/remotes/origin/data", check=False)
     if r.returncode != 0:
         print("ดึง branch data ไม่ได้ (ยังไม่มี remote หรือ GitHub Actions ยังไม่เคยรัน)\n" + r.stderr.strip())
         return 1

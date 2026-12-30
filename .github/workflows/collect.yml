@@ -23,6 +23,9 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  DATA_REMOTE: https://x-access-token:${{ secrets.DATA_TOKEN }}@github.com/${{ vars.WXDB_REPO }}.git   # branch data อยู่ใน repository ข้อมูลแบบ private
+
 concurrency:
   group: data-branch              # ไม่ให้สองรอบเขียน branch data พร้อมกัน
   cancel-in-progress: false
@@ -35,6 +38,8 @@ jobs:
       skip: ${{ steps.gap.outputs.skip }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # ไม่ส่ง token ของ repo นี้ไปกับ DATA_REMOTE
 
       - name: เตรียม branch data
         run: scripts/data_worktree.sh

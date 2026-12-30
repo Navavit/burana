@@ -50,6 +50,7 @@ env:
   # หลังย้ายข้อมูลไป repository private (docs/API.md): ตั้ง vars.WXDB_REPO + secrets.DATA_TOKEN + secrets.BURANA_TOKEN
   GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
   WXDB_REPO: ${{ vars.WXDB_REPO || 'Navavit/burana' }}
+  DATA_REMOTE: https://x-access-token:${{ secrets.DATA_TOKEN }}@github.com/${{ vars.WXDB_REPO }}.git   # branch data อยู่ใน repository ข้อมูลแบบ private
   BURANA_TOKEN: ${{ secrets.BURANA_TOKEN }}
   WXDB_TASK: ${{ github.event_name == 'schedule' && (github.event.schedule == '40 2 3 * *' && 'monthly' || 'daily') || inputs.task }}
 
@@ -60,6 +61,8 @@ jobs:
     timeout-minutes: ${{ inputs.task == 'twhist' && 350 || 120 }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # ไม่ส่ง token ของ repo นี้ไปกับ DATA_REMOTE
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -83,7 +86,7 @@ jobs:
       - name: เตรียม branch data
         if: ${{ !cancelled() && (env.WXDB_TASK == 'daily' || env.WXDB_TASK == 'etl') }}
         run: |
-          git fetch --depth=1 origin data
+          git fetch --depth=1 "${DATA_REMOTE:-origin}" data
           git worktree add --detach archive FETCH_HEAD
 
       - name: แปลงคลังรายชั่วโมงเข้าฐานข้อมูล
@@ -150,6 +153,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # ไม่ส่ง token ของ repo นี้ไปกับ DATA_REMOTE
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

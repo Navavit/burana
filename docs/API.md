@@ -53,6 +53,7 @@ workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release
 6. ตั้งค่า repository `burana`: variable `WXDB_REPO=Navavit/burana-data` · secret `DATA_TOKEN` (`BURANA_TOKEN` ตั้งแล้วในขั้น 5) → workflow เขียน/อ่านที่ repository ข้อมูลทันที
 7. ตั้งค่าแอป (เช่น HEAT-SAFE, secret ตั้งแล้วในขั้น 5): variable `HEATSAFE_API=<gateway>/api-v1/bkk_subdistrict.json` → รันแล้วตรวจผล
 8. ปิดของสาธารณะ (หลังตรวจว่าแอปใช้ gateway ได้ครบ) · พร้อมกัน: Regenerate GitHub token `burana DATA_TOKEN`, `burana GATEWAY read-only`, `cron-job.org burana` ให้มีวันหมดอายุ (ตอนนี้ไม่มี) แล้ววางใหม่ใน secret `DATA_TOKEN`, `wrangler secret put GH_TOKEN` และ header ของ cron-job.org · ลบ release ฐานข้อมูลและ `api-v1` ใน repository `burana` · เลิกเขียน `data/api/v1/` บนหน้าเว็บ (`weather_heat.py`) · ลบ `remote.PUBLIC` · ปรับ README และหน้าเว็บให้ชี้ไปที่ `api.html`
+9. ย้าย branch `data` (คลังดิบรายชั่วโมง) ไป repository ข้อมูล (30 ธ.ค. 2569): คัดลอก snapshot ล่าสุดเป็น commit เดียว (ประวัติเดิมถูกยุบทุกเดือนอยู่แล้ว) → workflow ใช้ `DATA_REMOTE` (token `DATA_TOKEN`) และ `persist-credentials: false` · `collector.py sync` ในเครื่องดึงจาก `WXDB_REPO` · ลบ branch `data` ใน `burana`
 
 ## เปิด/ปิดรับคำขอ
 
