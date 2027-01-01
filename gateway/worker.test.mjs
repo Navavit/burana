@@ -43,3 +43,31 @@ test("routes", async () => {
   assert.equal((await worker.fetch(new Request("https://gw/../x"), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://gw/a", {method: "DELETE"}), env)).status, 405);
 });
+
+test("stale asset id after a file is replaced → refetch list, not 502", async () => {
+  const store = new Map();
+  globalThis.caches = {default: {match: async k => store.has(k.url) ? new Response(store.get(k.url)) : undefined,
+    put: async (k, r) => { store.set(k.url, await r.text()); }, delete: async k => store.delete(k.url)}};
+  let assets = [{name: "manifest.json", id: 1}];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    u = String(u);
+    if (u.includes("/releases/tags/")) return Response.json({id: 9});
+    if (u.includes("/releases/9/assets")) return Response.json(assets);
+    if (u.includes("/releases/assets/")) return u.endsWith("/2") ? new Response(null, {status: 302, headers: {location: "https://s3/new"}})
+                                                                 : new Response(null, {status: 404});
+    if (u === "https://s3/new") return new Response("ok");
+    throw new Error("unexpected " + u);
+  };
+  try {
+    const env = {KV: kv(), DATA_REPO: "o/r"};
+    await env.KV.put("tok:" + await sha256("db"), JSON.stringify({app: "w", scopes: ["api-", "db-"], expires: "2999-01-01"}));
+    const get = () => worker.fetch(req("db"), env);
+    assets = [{name: "manifest.json", id: 1}];
+    await get();                                   // แคช id = 1
+    assets = [{name: "manifest.json", id: 2}];     // อัปโหลดแทนที่ → id ใหม่
+    const r = await get();
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), "ok");
+  } finally { globalThis.fetch = realFetch; delete globalThis.caches; }
+});

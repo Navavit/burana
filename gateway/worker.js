@@ -105,9 +105,13 @@ async function file(req, env, release, name) {
   if (a.error) return json(a.status, {error: a.error});
   if (await limited(env, "app:" + a.app, env.RATE_DATA || env.RATE)) return json(429, {error: "เรียกถี่เกินไป"});
   console.log(JSON.stringify({app: a.app, release, name, range: req.headers.get("range")}));   // บันทึกการใช้งาน
-  const id = await assetId(env, release, name);
-  if (!id) return json(404, {error: "ไม่พบ"});
-  const url = await signedUrl(env, id);
+  let id = await assetId(env, release, name), url = id && await signedUrl(env, id);
+  if (!url) {   // ไฟล์ถูกแทนที่ (เช่น manifest.json) → id ในแคชเก่า: ล้างแคชรายการไฟล์แล้วหาใหม่ 1 ครั้ง
+    await caches.default.delete(new Request("https://cache.burana/assets/" + release));
+    id = await assetId(env, release, name);
+    if (!id) return json(404, {error: "ไม่พบ"});
+    url = await signedUrl(env, id);
+  }
   if (!url) return json(502, {error: "อ่านที่เก็บข้อมูลไม่ได้"});
   const h = {};
   for (const k of ["range", "if-none-match"]) if (req.headers.get(k)) h[k] = req.headers.get(k);
