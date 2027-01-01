@@ -586,6 +586,32 @@ def cmd_status(a):
         print(f"  {t:18s} {v['files']:4d} ไฟล์ {v['rows']:>13,} แถว {v['bytes'] / 1e6:9.1f} MB  {span}")
 
 
+def cmd_sites(a):
+    """ซ่อมตาราง site: ของเดิม + สำเนาสำรองใน db-catalog (ถ้าระบุ) + รายชื่อสถานีของแหล่งย้อนหลัง (ไม่ดาวน์โหลดค่าตรวจวัด)
+    แถวของตารางปัจจุบันชนะเสมอ — เติมเฉพาะจุดที่หายไป"""
+    man = store.load_manifest()
+    with tempfile.TemporaryDirectory() as d:
+        old = _load_dim("site", d)
+        if old is None:
+            raise SystemExit("ไม่พบตาราง site เดิม — ไม่ซ่อม")
+        parts = []
+        if a.backup:
+            b = pd.read_parquet(store.download(store.CATALOG_TAG, a.backup, Path(d) / "backup.parquet"))
+            b = b.drop(columns=["cell_id"], errors="ignore")
+            parts += [b.drop(columns=["first_seen", "last_seen"], errors="ignore").assign(seen=b.get(c)) for c in ("first_seen", "last_seen")]
+        parts.append(history.site_rows(history.stations()).assign(seen=pd.NaT))
+        parts.append(metar.site_rows(metar.stations()).assign(seen=pd.NaT))
+        parts.append(twhist.site_rows(twhist.stations()).assign(seen=pd.NaT))
+        if a.gsod_year:
+            parts.append(gsod.year(a.gsod_year)[1].assign(seen=pd.NaT))
+        new = etl.merge_sites(old, parts)
+        assert set(old.site_id) <= set(new.site_id), "ห้ามทำให้จุดเดิมหาย"
+        cnt = pd.DataFrame({"เดิม": old.network.value_counts(), "ใหม่": new.network.value_counts()}).fillna(0).astype(int)
+        print(cnt.to_string(), f"\nรวม {len(old):,} → {len(new):,} จุด")
+        if a.dry_run:
+            return
+        store.publish_dims({"site": new}, d, man)
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="wxdb", description="ฐานข้อมูลอุตุนิยมวิทยาและแบบจำลองพยากรณ์อากาศของประเทศไทย")
     s = p.add_subparsers(dest="cmd", required=True)
@@ -655,6 +681,11 @@ def main(argv=None):
     sn.add_argument("--from", dest="start")
     sn.add_argument("--all", action="store_true", help="ดึงตั้งแต่วันแรกของเซนเซอร์")
     sn.set_defaults(fn=cmd_sensor)
+    st_ = s.add_parser("sites")
+    st_.add_argument("--backup", default="", help="ชื่อไฟล์สำเนา site ใน release db-catalog เช่น site_backup_2026-12-17.parquet")
+    st_.add_argument("--gsod-year", type=int, default=0, help="เติมสถานี GSOD จากไฟล์ของปีนี้ (ต้องดาวน์โหลดไฟล์ทั้งปี)")
+    st_.add_argument("--dry-run", action="store_true")
+    st_.set_defaults(fn=cmd_sites)
     s.add_parser("reconcile").set_defaults(fn=cmd_reconcile)
     s.add_parser("status").set_defaults(fn=cmd_status)
     a = p.parse_args(argv)
