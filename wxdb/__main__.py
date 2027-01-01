@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import requests
 import pyarrow.parquet as pq
 
 from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store, twhist
@@ -38,8 +39,10 @@ from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, 
 def _load_dim(name, workdir):
     try:
         return pd.read_parquet(store.download(store.CATALOG_TAG, f"{name}.parquet", Path(workdir) / f"old_{name}.parquet"))
-    except Exception:                                   # noqa: BLE001 — ยังไม่มีตาราง (รอบแรก)
-        return None
+    except requests.HTTPError as e:                     # ยังไม่มีตาราง (รอบแรก) = 404 เท่านั้น
+        if e.response is not None and e.response.status_code == 404:
+            return None
+        raise                                           # 502/429/ฯลฯ: หยุด ดีกว่าสร้างตารางใหม่ทับของเดิม (ข้อมูลหาย)
 
 
 def _merge_runs(old, new):

@@ -179,7 +179,8 @@ def run(all_years=False, budget=1500, dry_run=False):
             st["name"] = [cfg["sites"][s] or n for s, n in zip(st.site_id, st.name)]
             miss = st.lat.isna()
             if miss.any():                                  # METAR ไม่มีในตาราง site: ใช้พิกัดจากค่าตรวจวัด/ทะเบียนสนามบิน
-                ap = {"metar:VTBD": (13.9125, 100.6067), "metar:VTBS": (13.6811, 100.7475)}
+                ap = {"metar:VTBD": (13.9125, 100.6067), "metar:VTBS": (13.6811, 100.7475),
+                      "tmd:48419": (14.1, 100.61667)}   # หลุดจาก site เมื่อ 30 ธ.ค. 2569 (ETL โหลดตารางเดิมไม่ได้) และไม่ได้รายงานแล้วตั้งแต่ 15 ธ.ค.
                 st.loc[miss, ["lat", "lon"]] = [ap[s] for s in st.site_id[miss]]
             files += build_obs(con, name, ids, years, out)
             files += build_prev(name, st, have, out, budget)
