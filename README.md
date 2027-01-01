@@ -29,13 +29,16 @@
 | 🌡️ **HEAT-SAFE Bangkok** — พยากรณ์ภัยความร้อนรายเขต/รายแขวง กรุงเทพมหานคร ผลย้อนหลัง และภาพสรุปรายวัน | API พยากรณ์รายแขวง · API ชุดสถานี กทม. (ค่าตรวจวัด + พยากรณ์ย้อนหลัง) สำหรับทดสอบย้อนหลัง — ผ่าน API เท่านั้น | [navavit.github.io/Heat-Safe-BKK](https://navavit.github.io/Heat-Safe-BKK/) · [Navavit/Heat-Safe-BKK](https://github.com/Navavit/Heat-Safe-BKK) |
 | หน้าเว็บ BURANA — พยากรณ์หลายแบบจำลองและความแม่น | ทุกส่วน | [navavit.github.io/burana](https://navavit.github.io/burana/) |
 
-**API** (ต้องใช้ token — วิธีใช้และการขอใช้ที่ [หน้า API](https://navavit.github.io/burana/api.html) · ที่อยู่ `https://burana-api.navavit-pon.workers.dev/api-v1/<ไฟล์>` ส่ง header `Authorization: Bearer <token>` · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v1 ทับ · ระบบ: [docs/API.md](docs/API.md)):
+**API v2** (ต้องใช้ token — วิธีใช้และการขอใช้ที่ [หน้า API](https://navavit.github.io/burana/api.html) · ที่อยู่ `https://burana-api.navavit-pon.workers.dev/v2/...` ส่ง header `Authorization: Bearer <token>` · เปลี่ยนรูปแบบเมื่อไรจะออกเป็นเวอร์ชันใหม่ ไม่แก้ v2 ทับ · ระบบ: [docs/API.md](docs/API.md)):
 
 | endpoint | เนื้อหา | ความถี่ |
 |---|---|---|
-| `api-v1/bkk_subdistrict.json` | ค่ารายวันต่อแบบจำลอง 7 วัน ณ 180 แขวง กทม.: `columns` = code, model, date, lead_day, tmax, tmin, rh_min, hi_max_raw, rain · `points` = พิกัด · `models` = ชื่อ ชนิด ขนาดกริด | ทุก ~6 ชม. |
-| `api-v1/stations_bkk.json` | ดัชนีชุดสถานี กทม. (synop กรมอุตุฯ 7 แห่ง + METAR 2 สนามบิน): รายชื่อสถานี และ URL ไฟล์ `hourly` / `daily` รายปี (2000–, observation_best) และ `prevruns` รายเดือน (Open-Meteo Previous Runs T/RH ล่วงหน้า 1–7 วัน, 2024–) ใน release `api-v1` | ทุกวัน |
-| `api-v1/sites_tmd.json` | สถานีกรมอุตุนิยมวิทยาทั้งหมด: wmo, ชื่อ, จังหวัด, พิกัด | ทุกวัน |
+| `v2/sites` | ทะเบียนจุดตรวจวัด: site_id, network, native_id, ชื่อ, จังหวัด (จากพิกัด), หน่วยงานเจ้าของข้อมูล, source, พิกัด, first_seen/last_seen · กรองด้วย `site` `province` (TH-10 หรือชื่อไทย) `name` `agency` `source` `network` · `format=csv` | ทุกวัน |
+| `v2/obs?from=YYYY-MM-DD&to=YYYY-MM-DD&period=hourly\|daily` + ตัวกรองข้างบนอย่างน้อย 1 ตัว | ค่าตรวจวัด (observation_best) รายชั่วโมง: t2m, td2m, rh2m, ws, wd, precip · รายวัน: t2m, td2m, tmax, tmin, precip (2000–) เป็น CSV | ทุกวัน |
+| `v2/prevruns?site=&from=&to=` | พยากรณ์ย้อนหลัง (Open-Meteo Previous Runs) T/RH ล่วงหน้า 1–7 วัน ของ 9 โมเดล ณ สถานี กทม. และรอบเขต (2024–) | ทุกวัน |
+| `v2/points/bkk_subdistrict` | ค่ารายวันต่อแบบจำลอง 7 วัน ณ 180 แขวง กทม.: `columns` = code, model, date, lead_day, tmax, tmin, rh_min, hi_max_raw, rain · `points` = พิกัด · `models` = ชื่อ ชนิด ขนาดกริด | ทุก ~6 ชม. |
+
+คำขอที่กว้างเกินไป (หลายปี × หลายจังหวัด) ได้ 400 — แบ่งช่วงเวลาหรือเพิ่มตัวกรอง · API v1 (`api-v1/...`) เลิกใช้แล้ว 1 ม.ค. 2570
 
 ไฟล์แสดงผลของหน้าเว็บ ([`data/national.json`](https://navavit.github.io/burana/data/national.json) พยากรณ์รายจังหวัดและความถูกต้อง · [`data/catalog.json`](https://navavit.github.io/burana/data/catalog.json) แค็ตตาล็อก) เปิดสาธารณะ แต่ไม่ใช่ API — รูปแบบอาจเปลี่ยนได้
 
@@ -82,7 +85,7 @@ flowchart LR
 | ขั้นตอน | ความถี่ | โปรแกรม | ผลลัพธ์ |
 |---|---|---|---|
 | เก็บข้อมูลและตรวจสอบ | ทุกชั่วโมง | `collector.py run` (`collect.yml`) | branch `data` (repository ข้อมูลแบบ private), หน้าเว็บ |
-| พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.) | ทุก ~6 ชั่วโมง | `weather_heat.py` | API `api-v1/bkk_subdistrict.json`, ตาราง `forecast_district` |
+| พยากรณ์รายวันต่อแบบจำลอง ณ ชุดจุด (180 แขวง กทม.) | ทุก ~6 ชั่วโมง | `weather_heat.py` | API `v2/points/bkk_subdistrict`, ตาราง `forecast_district` |
 | พยากรณ์รายจังหวัดและความถูกต้องรายสถานีทั่วประเทศ | ทุก ~6 ชั่วโมง / ทุกชั่วโมง | `weather_national.py` | `national.json`, ค่ารายวันต่อแบบจำลอง |
 | พยากรณ์กริดทั่วประเทศ (0.25°) | วันละ 2 รอบ | `python -m wxdb grid` (`database.yml`) | ตาราง `forecast_grid` |
 | แปลงคลังระยะสั้นเข้าฐานข้อมูล | วันละครั้ง | `python -m wxdb etl` | ตารางค่าตรวจวัด พยากรณ์ และคู่ตรวจสอบ |

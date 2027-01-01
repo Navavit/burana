@@ -9,7 +9,7 @@
   python -m wxdb history --source gsod --years 2000-2025   ค่ารายวันจาก NOAA GSOD (รวมกับสถานีของกรมอุตุนิยมวิทยา)
   python -m wxdb prevruns [--budget 4000]       พยากรณ์ย้อนหลัง (Open-Meteo Previous Runs) ณ สถานีกรมอุตุฯ ทำต่อจากที่ค้าง
   python -m wxdb mlwp [--minutes 40]            โมเดล AI ที่ NOAA/CIRA รัน (Pangu-Weather, GraphCast, FourCastNet v2, Aurora) ทำต่อจากที่ค้าง
-  python -m wxdb api [--all] [--budget 1500]    API v1 ของชุดสถานี (ค่าตรวจวัดรายชั่วโมง/รายวัน + Previous Runs) → release api-v1
+  python -m wxdb api2 [--all|--years A-B]       API v2 (ทะเบียนจุด ค่าตรวจวัดรายปีแยกจังหวัด Previous Runs) → release api-v2*
   python -m wxdb inventory                       สรุปค่าตรวจวัดรายแหล่ง × ตัวแปร → db-catalog/inventory.json (หน้าแหล่งข้อมูล)
   python -m wxdb twqc [--minutes 40]             QC ค่าตรวจวัด ThaiWater ย้อนหลัง (ฝน อุณหภูมิ ความชื้น ความกดอากาศ)
   python -m wxdb qc [--days 10]                 ควบคุมคุณภาพฝนรายวันของโทรมาตร (เทียบสถานีข้างเคียง)
@@ -508,12 +508,6 @@ def cmd_twqc(a):
     print(f"QC ThaiWater ย้อนหลัง: เสร็จ {done} เดือน · ค้าง {len(jobs) - done} เดือน")
 
 
-def cmd_api(a):
-    """API v1 ของชุดสถานีให้แอปอื่นอ่าน (แทนการต่อฐานข้อมูลโดยตรง) — ดู wxdb/api.py"""
-    from . import api
-    api.run(all_years=a.all, budget=a.budget, dry_run=a.dry_run)
-
-
 def cmd_api2(a):
     """API v2 (กรองตามจุด จังหวัด เจ้าของข้อมูล ช่วงเวลา ผ่าน gateway /v2/...) — ดู wxdb/api2.py"""
     from . import api2
@@ -675,11 +669,6 @@ def main(argv=None):
     tw.add_argument("--minutes", type=float, default=40, help="ไม่เริ่มเดือนใหม่หลังจากนี้ (นาที)")
     tw.add_argument("--oldest", action="store_true", help="เริ่มจากเดือนเก่าสุด (ใช้รันในเครื่องคู่กับ GitHub ที่ทำจากเดือนล่าสุด)")
     tw.set_defaults(fn=cmd_twhist)
-    ap_ = s.add_parser("api")
-    ap_.add_argument("--all", action="store_true", help="ทุกปีตั้งแต่ 2000 (ค่าเริ่มต้น: ปีปัจจุบัน)")
-    ap_.add_argument("--budget", type=int, default=1500, help="โควตา Open-Meteo สูงสุดสำหรับ Previous Runs ในรอบนี้")
-    ap_.add_argument("--dry-run", action="store_true")
-    ap_.set_defaults(fn=cmd_api)
     a2 = s.add_parser("api2")
     a2.add_argument("--all", action="store_true", help="ทุกปีตั้งแต่ 2000 (ค่าเริ่มต้น: ปีปัจจุบัน และปีก่อนในเดือน ม.ค.)")
     a2.add_argument("--years", default="", help="ช่วงปี เช่น 2020-2025")

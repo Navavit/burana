@@ -167,7 +167,7 @@ DATASETS = [
      "provider": "Open-Meteo (ทุกแบบจำลองที่ใช้งาน)", "url": "api.html", "license": "CC BY 4.0 (ใช้งานไม่เชิงพาณิชย์)",
      "variables": "อุณหภูมิสูงสุด/ต่ำสุด, ความชื้นต่ำสุด, ดัชนีความร้อนสูงสุด (ไม่ปรับแก้), ฝนรวม — แยกทุกแบบจำลอง",
      "spatial": "จุดตัวแทนของ 180 แขวง (ขอบเขต BMA GIS)", "native": "รายชั่วโมง → สรุปรายวัน 7 วัน", "update": "ทุก ~6 ชม.", "latency": "ตามรอบแบบจำลอง",
-     "storage": "API: api-v1/bkk_subdistrict.json (gateway, ต้องใช้ token) · branch data: points/bkk_subdistrict/ · ฐานข้อมูล: forecast_district (site_id = bkksub:<รหัสแขวง>)",
+     "storage": "API: v2/points/bkk_subdistrict (gateway, ต้องใช้ token) · branch data: points/bkk_subdistrict/ · ฐานข้อมูล: forecast_district (site_id = bkksub:<รหัสแขวง>)",
      "use": "ให้แอปภายนอกอ่านไปปรับแก้และแสดงผลต่อ", "limits": "แบบจำลองกริด 9–55 กม. แขวงที่อยู่ในช่องเดียวกันได้ค่าเท่ากัน", "live": "bkksub"},
     {"id": "grid", "group": "fc", "name": "พยากรณ์บนกริด th025 (ไฟล์ GRIB ของศูนย์พยากรณ์)",
      "provider": "ECMWF Open Data (IFS, AIFS) · NOAA NOMADS (GFS)", "url": "https://data.ecmwf.int/forecasts/",

@@ -9,11 +9,13 @@ python -m wxdb api2 --all             ทุกปีตั้งแต่ YEAR0
                    cache_prevruns_<YYYY-MM>.csv.gz แคช Previous Runs รายเดือน (ไม่ดึงซ้ำจาก Open-Meteo)
   api-v2-<YYYY>    <dataset>_<part>_<YYYY>.csv     ข้อมูลของปี เรียงตาม (site_id, เวลา)
                    <dataset>_<part>_<YYYY>.idx.json ไบต์เริ่มของแต่ละเดือนต่อจุด → gateway อ่านเฉพาะช่วงไบต์ที่ขอ
-  dataset: obs-hourly · obs-daily (part = รหัสจังหวัด เช่น TH-10, XX = นอกประเทศ) · prevruns (part = all)
+  dataset: obs-hourly · obs-daily · prevruns (part = all: ไฟล์เดียวต่อปี — ~6 ไฟล์/ปี ไม่ชนเพดาน GitHub API 5,000 ครั้ง/ชม.)
 ข้อตกลง: คอลัมน์ไม่เปลี่ยนแบบไม่เข้ากัน — ถ้าต้องเปลี่ยนให้สร้าง v3
 """
 import gzip
 import json
+import math
+import time
 import tempfile
 from pathlib import Path
 
@@ -21,15 +23,22 @@ import numpy as np
 import pandas as pd
 import weather_core as core
 
-from . import api, store
+from . import store
 
 TAG = "api-v2"
 YEAR0 = 2000
 HOURLY = {"t2m": "t2m", "td2m": "td2m", "rh2m": "rh2m", "wind_speed": "ws", "wind_dir": "wd"}   # ค่า ณ เวลา (period_h = 0)
-DAILY = api.DAILY                                                                           # ค่ารายวัน (period_h = 24)
+PREV0 = "2024-01"                                                                            # คลัง Previous Runs เริ่ม
+BKK = ["tmd:48419", "tmd:48429", "tmd:48453", "tmd:48454", "tmd:48455", "tmd:48456", "tmd:48459",
+       "metar:VTBD", "metar:VTBS"]                                                           # จุดที่เก็บ Previous Runs (กทม. และรอบเขต)
+DAILY = {"t2m": "t2m", "td2m": "td2m", "tmax": "tmax", "tmin": "tmin", "precip": "precip"}    # ค่ารายวัน (period_h = 24)
+PREV_LEADS = range(1, 8)
+PREV_VARS = {"temperature_2m": "t2m", "relative_humidity_2m": "rh2m"}
+PREV_MODELS = ["ecmwf_ifs025", "ecmwf_aifs025_single", "gfs_global", "icon_global", "gem_global", "jma_gsm",
+               "meteofrance_arpege_world", "ukmo_global_deterministic_10km", "cma_grapes_global"]
 COLUMNS = {"obs-hourly": ["site_id", "time_utc", *HOURLY.values(), "precip", "source"],
            "obs-daily": ["site_id", "date", *DAILY.values(), "source"],
-           "prevruns": ["site_id", "time_utc", "model", "lead_day", *api.PREV_VARS.values()]}
+           "prevruns": ["site_id", "time_utc", "model", "lead_day", *PREV_VARS.values()]}
 SITE_COLS = ["site_id", "network", "native_id", "name", "province", "province_th", "agency", "source", "lat", "lon",
              "first_seen", "last_seen"]
 
@@ -74,6 +83,55 @@ def sites_json(s, now):
     return {"api": "burana-sites", "version": 2, "generated": now.isoformat(timespec="minutes"),
             "columns": SITE_COLS, "rows": rows,
             "note": "province = จังหวัดจากพิกัด (XX = นอกประเทศ) · source = source_id ของ BURANA · agency = หน่วยงานเจ้าของข้อมูล · first_seen/last_seen = วันแรก/วันล่าสุดที่มีค่าตรวจวัด (UTC)"}
+
+
+
+def _gz(df, path):
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        df.to_csv(fh, index=False)
+    return path
+
+
+
+def _prev_month(st, month):
+    """Previous Runs ทุกสถานีของชุด 1 เดือน → DataFrame(site_id, time_utc, model, lead_day, t2m, rh2m)"""
+    t0 = pd.Period(month).start_time
+    t1 = min(pd.Period(month).end_time.normalize(), pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1))
+    if t1 < t0:                                         # วันที่ 1 ของเดือน (UTC): เดือนนี้ยังไม่มีวันที่ครบ
+        return pd.DataFrame(columns=["site_id", "time_utc", "model", "lead_day", *PREV_VARS.values()])
+    hv = [f"{v}_previous_day{d}" for v in PREV_VARS for d in PREV_LEADS]
+    for attempt in range(6):
+        r = core.SESSION.get(core.PREVIOUS_RUNS_URL, params={
+            "latitude": ",".join(f"{x:.4f}" for x in st.lat), "longitude": ",".join(f"{x:.4f}" for x in st.lon),
+            "hourly": ",".join(hv), "models": ",".join(PREV_MODELS), "timezone": "GMT",
+            "start_date": f"{t0:%Y-%m-%d}", "end_date": f"{t1:%Y-%m-%d}"}, timeout=600)
+        if r.status_code == 429 or (r.status_code == 400 and "limit" in r.text.lower()):
+            time.sleep(70)
+            continue
+        r.raise_for_status()
+        js = r.json()
+        break
+    else:
+        raise RuntimeError(f"Previous Runs ไม่ตอบ: {month}")
+    rows = []
+    for sid, j in zip(st.site_id, js if isinstance(js, list) else [js]):
+        h = j["hourly"]
+        t = pd.to_datetime(h["time"])
+        for m in PREV_MODELS:
+            for d in PREV_LEADS:
+                cols = {k: pd.to_numeric(pd.Series(h.get(f"{v}_previous_day{d}_{m}") or [None] * len(t)), errors="coerce")
+                        for v, k in PREV_VARS.items()}
+                x = pd.DataFrame({"site_id": sid, "time_utc": t, "model": m, "lead_day": d, **cols}).dropna(subset=["t2m"])
+                if len(x):
+                    rows.append(x)
+    df = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["site_id", "time_utc", "model", "lead_day", *PREV_VARS.values()])
+    df["time_utc"] = pd.to_datetime(df.time_utc).dt.strftime("%Y-%m-%d %H:%M")
+    return df.round(2)
+
+
+def cost(n_sites, days):
+    """หน่วยโควตา Open-Meteo ≈ จุด × ⌈ตัวแปร × โมเดล / 10⌉ × ⌈วัน / 14⌉"""
+    return n_sites * math.ceil(len(PREV_VARS) * len(PREV_LEADS) * len(PREV_MODELS) / 10) * math.ceil(days / 14)
 
 
 # ------------------------------------------------------------------ ไฟล์รายปี + ดัชนีรายเดือน
@@ -130,9 +188,8 @@ def build_obs(con, prov, year, out):
     files = []
     h, d = _pivot(con, year, prov)
     for ds, df, tcol in (("obs-hourly", h, "time_utc"), ("obs-daily", d, "date")):
-        for p, g in df.groupby("province", sort=True):
-            g = g.drop(columns="province").round(2)[COLUMNS[ds]]
-            files += write_part(g.reset_index(drop=True), tcol, out / f"{ds}_{p}_{year}.csv")
+        g = df.drop(columns="province").round(2)[COLUMNS[ds]]       # ไฟล์เดียวต่อปี: gateway อ่านเฉพาะช่วงไบต์ของจุดที่ขอ
+        files += write_part(g.reset_index(drop=True), tcol, out / f"{ds}_all_{year}.csv")
         print(f"{ds} {year}: {len(df):,} แถว · {df.site_id.nunique():,} จุด · {df.province.nunique()} จังหวัด")
     return files
 
@@ -140,17 +197,17 @@ def build_obs(con, prov, year, out):
 def build_prev(st, years, have, out, budget):
     """Previous Runs ณ สถานีชุด bkk: ดึงเดือนที่ยังไม่มีแคช (และเดือนล่าสุด) → แคชรายเดือน + ไฟล์รายปี"""
     now = pd.Timestamp.now(tz="UTC").tz_localize(None)
-    months = [str(p) for p in pd.period_range(api.PREV0, now.to_period("M"), freq="M")]
+    months = [str(p) for p in pd.period_range(PREV0, now.to_period("M"), freq="M")]
     redo = {months[-1]} | ({months[-2]} if now.day <= 3 and len(months) > 1 else set())
     todo = [m for m in months[::-1] if f"cache_prevruns_{m}.csv.gz" not in have or m in redo]
     cache, used = [], 0
     with tempfile.TemporaryDirectory() as d:
         for m in todo:
-            if used + api.cost(len(st), 31) > budget:
+            if used + cost(len(st), 31) > budget:
                 print(f"⏸️ Previous Runs: ครบโควตารอบนี้ ({used:,} หน่วย) · ค้าง {len(todo) - len(cache)} เดือน")
                 break
-            used += api.cost(len(st), 31)
-            cache.append(api._gz(api._prev_month(st, m), out / f"cache_prevruns_{m}.csv.gz"))
+            used += cost(len(st), 31)
+            cache.append(_gz(_prev_month(st, m), out / f"cache_prevruns_{m}.csv.gz"))
         files = list(cache)
         for y in years:
             parts = []
@@ -189,23 +246,23 @@ def run(all_years=False, budget=1500, dry_run=False, years=None):
         if not dry_run:
             store.ensure_release(TAG, "API v2", "ไฟล์ของ API v2 — อ่านผ่าน gateway ด้วย token (https://navavit.github.io/burana/api.html)")
         have = {a["name"] for a in store.list_assets(TAG)} if not dry_run else set()
-        st = pd.DataFrame({"site_id": list(api.STATIONSETS["bkk"]["sites"])}).merge(s[["site_id", "lat", "lon"]], on="site_id", how="left")
+        st = pd.DataFrame({"site_id": BKK}).merge(s[["site_id", "lat", "lon"]], on="site_id", how="left")
         miss = st.lat.isna()
         if miss.any():
             raise SystemExit(f"สถานีชุด bkk ไม่มีพิกัดในตาราง site: {list(st.site_id[miss])}")
         prev = build_prev(st, years, have, out, budget) if not dry_run else []
         main += [f for f in prev if f.name.startswith("cache_")]
-        by_year = {y: [f for f in prev if f.name.endswith(f"_{y}.csv") or f.name.endswith(f"_{y}.idx.json")] for y in years}
-        for y in years:
-            by_year[y] += build_obs(con, prov, y, out)
-        if dry_run:
-            for y, fs in by_year.items():
+        for y in years:                                  # ทีละปี: สร้าง → ส่งขึ้น → ลบในเครื่อง (ไม่กินดิสก์ของ runner)
+            fs = [f for f in prev if f.name.endswith((f"_{y}.csv", f"_{y}.idx.json"))] + build_obs(con, prov, y, out)
+            if dry_run:
                 print(f"dry-run {y}: {len(fs)} ไฟล์ · {sum(f.stat().st_size for f in fs) / 1e6:,.1f} MB")
-            return
-        store.upload(TAG, main)
-        for y, fs in by_year.items():
-            if fs:
+            elif fs:
                 store.ensure_release(year_tag(y), f"API v2 · {y}", f"ข้อมูลรายปี {y} ของ API v2 — อ่านผ่าน gateway /v2/obs, /v2/prevruns")
                 store.upload(year_tag(y), fs)
                 print(f"อัปโหลด {len(fs)} ไฟล์ → {year_tag(y)}")
+            for f in fs:
+                f.unlink()
+        if dry_run:
+            return
+        store.upload(TAG, main)
         print(f"อัปโหลด {len(main)} ไฟล์ → {TAG}")

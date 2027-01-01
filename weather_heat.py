@@ -135,8 +135,8 @@ def update(archive, site_dir=None, cfg=None):
 
 
 def publish_api(path, name):
-    """ส่งไฟล์ API ขึ้น release api-v1 ของ repository ข้อมูลแบบ private (อ่านผ่าน gateway ด้วย token)
-    ทำเฉพาะเมื่อตั้ง WXDB_REPO แล้ว — ก่อนย้ายข้อมูลยังใช้หน้าเว็บ data/api/v1/ ตามเดิม"""
+    """ส่งไฟล์พยากรณ์ ณ ชุดจุดขึ้น release api-v2 (points_<name>) ของ repository ข้อมูลแบบ private → gateway /v2/points/<name>
+    ทำเฉพาะเมื่อตั้ง WXDB_REPO แล้ว"""
     repo = os.environ.get("WXDB_REPO")
     if not repo or not Path(path).exists():
         return
@@ -144,13 +144,9 @@ def publish_api(path, name):
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        f = Path(shutil.copy(path, Path(d) / name))
-        r = subprocess.run(["gh", "release", "upload", "api-v1", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
-        f2 = Path(shutil.copy(path, Path(d) / f"points_{name}"))                       # API v2: /v2/points/<ชื่อ>
-        r2 = subprocess.run(["gh", "release", "upload", "api-v2", str(f2), "-R", repo, "--clobber"], capture_output=True, text=True)
-    print(f"API {name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}"
-          f" · v2 {'ส่งแล้ว' if r2.returncode == 0 else '⚠️ ' + r2.stderr.strip()[:200]}")
-
+        f = Path(shutil.copy(path, Path(d) / f"points_{name}"))
+        r = subprocess.run(["gh", "release", "upload", "api-v2", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
+    print(f"API v2 points_{name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}")
 
 if __name__ == "__main__":
     import sys

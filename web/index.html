@@ -352,11 +352,11 @@
         <div class="pf-box"><b><span lang="th">แอปพลิเคชัน</span><span lang="en">Applications</span></b><span>HEAT-SAFE Bangkok · <span lang="th">เว็บนี้ · งานวิจัย</span><span lang="en">this website · research</span></span></div>
       </div>
       <div class="cards">
-        <article class="card"><h4>API <small class="muted">v1</small></h4>
+        <article class="card"><h4>API <small class="muted">v2</small></h4>
           <ul class="api-list">
-            <li><a href="api.html"><code>api-v1/bkk_subdistrict.json</code></a><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ (ทุก ~6 ชม.) · ต้องใช้ token</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts (every ~6 h) · token required</span></li>
-            <li><a href="api.html"><code>api-v1/stations_bkk.json</code></a><span lang="th">ชุดสถานี กทม.: ค่าตรวจวัดรายชั่วโมง/รายวัน (2000–) และพยากรณ์ย้อนหลัง (2024–) · ต้องใช้ token</span><span lang="en">Bangkok station set: hourly/daily observations (2000–) and previous-run forecasts (2024–) · token required</span></li>
-            <li><a href="api.html"><code>api-v1/sites_tmd.json</code></a><span lang="th">รายชื่อสถานีกรมอุตุนิยมวิทยา · ต้องใช้ token</span><span lang="en">TMD station list · token required</span></li>
+            <li><a href="api.html"><code>v2/sites</code> · <code>v2/obs</code></a><span lang="th">ทะเบียนจุดและค่าตรวจวัดรายชั่วโมง/รายวัน (2000–) กรองตามจุด จังหวัด เจ้าของข้อมูล ช่วงเวลา · ต้องใช้ token</span><span lang="en">Site registry and hourly/daily observations (2000–), filtered by site, province, data owner and time · token required</span></li>
+            <li><a href="api.html"><code>v2/prevruns</code></a><span lang="th">พยากรณ์ย้อนหลัง ณ สถานี กทม. (2024–) · ต้องใช้ token</span><span lang="en">Previous-run forecasts at Bangkok stations (2024–) · token required</span></li>
+            <li><a href="api.html"><code>v2/points/bkk_subdistrict</code></a><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ (ทุก ~6 ชม.) · ต้องใช้ token</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts (every ~6 h) · token required</span></li>
             <li><a href="data/national.json"><code>data/national.json</code></a><span lang="th">พยากรณ์รายจังหวัด และความแม่นรายสถานี/รายภาค</span><span lang="en">Forecast by province, and accuracy by station/region</span></li>
             <li><a href="data/catalog.json"><code>data/catalog.json</code></a><span lang="th">รายการชุดข้อมูล แบบจำลอง และจำนวนค่าตรวจวัด</span><span lang="en">Datasets, models and measurement counts</span></li>
             <li><code>wxdb</code> <span lang="th">ฐานข้อมูลทั้งหมด อ่านด้วย Python/DuckDB</span><span lang="en">the full database, read with Python/DuckDB</span> (<a id="about-dbdocs" target="_blank" rel="noopener">DATABASE.md</a>)</li>

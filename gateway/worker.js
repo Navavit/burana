@@ -1,7 +1,7 @@
 // BURANA API gateway (Cloudflare Worker) — ข้อมูลทั้งหมดอยู่ใน release ของ repository ข้อมูลแบบ private
 //
 //   GET  /<release>/<file>        ส่งไฟล์จาก release (รองรับ Range ให้ DuckDB อ่านบางส่วนได้) — ต้องมี token
-//                                 ส่วนกลางของ path ถูกข้าม: /api-v1/points/x.json = /api-v1/x.json
+//                                 ส่วนกลางของ path ถูกข้าม: /api-v2/a/x.json = /api-v2/x.json
 //   GET  /v2/...                  API v2 กรองได้: /v2/sites /v2/obs /v2/prevruns /v2/points/<name> — ต้องมี token
 //   POST /request                 รับคำขอใช้ API จากฟอร์มบนหน้าเว็บ (เก็บใน KV ไม่เปิดเผย) — ไม่ต้องมี token
 //
@@ -257,9 +257,8 @@ async function v2(req, env, path, q) {
     const ds = DATASETS[q.get("period") || "hourly"];
     if (!ds) return json(400, {error: "period = hourly หรือ daily"});
     if (!["site", "province", "name", "agency", "source", "network"].some(k => q.get(k))) return json(400, {error: "ระบุอย่างน้อยหนึ่งเงื่อนไข: site, province, name, agency, source, network"});
-    const C = Object.fromEntries(S.columns.map((c, i) => [c, i])), rows = filterSites(S, q);
-    const prov = Object.fromEntries(rows.map(r => [r[C.site_id], r[C.province] || "XX"]));
-    return v2data(req, env, q, ds, s => prov[s], rows.map(r => r[C.site_id]));
+    const C = Object.fromEntries(S.columns.map((c, i) => [c, i]));
+    return v2data(req, env, q, ds, () => "all", filterSites(S, q).map(r => r[C.site_id]));
   }
   return json(404, {error: "ไม่พบ"});
 }

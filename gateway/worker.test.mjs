@@ -121,7 +121,7 @@ test("v2: sites filter, obs by site/province with month trimming, limits, points
            ["tw:1", "tw", "คลองเตย", "TH-10", "กรุงเทพมหานคร", "สสน.", "thaiwater"]]};
   const realFetch = globalThis.fetch;
   globalThis.fetch = fakeGitHub({"api-v2/sites.json": JSON.stringify(S), "api-v2/points_bkk_subdistrict.json": '{"pointset":"bkk_subdistrict"}',
-    "api-v2-2026/obs-hourly_TH-10_2026.csv": p26.csv, "api-v2-2026/obs-hourly_TH-10_2026.idx.json": JSON.stringify(p26.idx)});
+    "api-v2-2026/obs-hourly_all_2026.csv": p26.csv, "api-v2-2026/obs-hourly_all_2026.idx.json": JSON.stringify(p26.idx)});
   try {
     const env = {KV: kv(), DATA_REPO: "o/r"};
     await env.KV.put("tok:" + await sha256("a"), JSON.stringify({app: "hs", scopes: ["api-"], expires: "2999-01-01"}));

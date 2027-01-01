@@ -10,10 +10,10 @@
 workflow ของ BURANA ──gh (DATA_TOKEN)──▶ เขียน release ของ repository ข้อมูล
 ```
 
-- ข้อมูลทั้งหมด (ฐานข้อมูล wxdb `db-*` และไฟล์ API `api-v1`) อยู่ใน release ของ repository ข้อมูลแบบ private
+- ข้อมูลทั้งหมด (ฐานข้อมูล wxdb `db-*` และไฟล์ API `api-v2`, `api-v2-<ปี>`) อยู่ใน release ของ repository ข้อมูลแบบ private
 - gateway: `GET /<release>/<ไฟล์>` ตรวจ token แล้วส่งไฟล์ (รองรับ Range ให้ DuckDB อ่านบางส่วน) · `POST /request` รับคำขอใช้ — `gateway/worker.js`
 - token เก็บเฉพาะ hash ใน KV พร้อมชื่อแอป สิทธิ์ (`api` = release `api-*`, `db` = `api-*` + `db-*`) และวันหมดอายุ · เพิกถอนมีผลทันที
-- รูปแบบไฟล์ของ API v1 ไม่เปลี่ยน — เปลี่ยนเพียงที่อยู่ (`<gateway>/api-v1/...`) และต้องส่ง token
+- API v2 (`<gateway>/v2/sites|obs|prevruns|points/<ชื่อ>`, 1 ม.ค. 2570): กรองตามจุด จังหวัด เจ้าของข้อมูล ช่วงเวลา — ไฟล์รายปีเรียงตาม (site_id, เวลา) + ดัชนีไบต์รายเดือน gateway อ่านเฉพาะช่วงไบต์ที่ขอ (`wxdb/api2.py`, `v2()` ใน `gateway/worker.js`) · คำขอที่ต้องอ่านเกิน ~45 ช่วงได้ 400 · API v1 (`api-v1`) เลิกใช้ 1 ม.ค. 2570
 - ผู้อ่าน: `wxdb` และ `weather_catalog` อ่านผ่าน gateway เมื่อมี `BURANA_TOKEN` (`wxdb/remote.py`) · ไม่มี token = URL สาธารณะเดิม (ใช้ได้จนปิด)
 - หน้าเว็บ BURANA ยังเปิดสาธารณะ (แผนที่ กราฟ ไฟล์แสดงผลใน `data/`) แต่ไม่ใช่ API
 

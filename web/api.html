@@ -47,11 +47,12 @@
       <h2><span lang="th">วิธีเรียกใช้</span><span lang="en">How to call it</span></h2>
       <p><span lang="th">ทุกคำขอส่ง token ใน header</span><span lang="en">Send the token in a header with every request</span>
         <code>Authorization: Bearer &lt;token&gt;</code> <span lang="th">ไปยัง</span><span lang="en">to</span> <code class="gw"></code></p>
-      <pre>curl -H "Authorization: Bearer $BURANA_TOKEN" <span class="gw"></span>/api-v1/stations_bkk.json</pre>
-      <pre>import os, requests, pandas as pd
+      <pre>curl -H "Authorization: Bearer $BURANA_TOKEN" "<span class="gw"></span>/v2/obs?province=TH-10&amp;network=tmd&amp;from=2026-04-01&amp;to=2026-04-30&amp;period=hourly"</pre>
+      <pre>import io, os, requests, pandas as pd
 H = {"Authorization": f"Bearer {os.environ['BURANA_TOKEN']}", "User-Agent": "my-app"}
-idx = requests.get("<span class="gw"></span>/api-v1/stations_bkk.json", headers=H).json()
-df = pd.read_csv(idx["daily"]["files"]["2020"], storage_options=H)   # pandas: ใส่ User-Agent ด้วย</pre>
+sites = requests.get("<span class="gw"></span>/v2/sites", headers=H, params={"agency": "อุตุ"}).json()
+r = requests.get("<span class="gw"></span>/v2/obs", headers=H, params={"site": "tmd:48455", "from": "2020-01-01", "to": "2020-12-31", "period": "daily"})
+df = pd.read_csv(io.StringIO(r.text))</pre>
       <p class="note"><span lang="th">เก็บ token เป็นความลับ: ใส่ใน environment หรือ secret ของ workflow เท่านั้น ห้ามใส่ในหน้าเว็บ JavaScript ฝั่งผู้ใช้ หรือ repository สาธารณะ</span>
         <span lang="en">Keep the token secret: put it only in an environment variable or a workflow secret, never in a web page, browser JavaScript or a public repository.</span></p>
     </section>
@@ -61,14 +62,15 @@ df = pd.read_csv(idx["daily"]["files"]["2020"], storage_options=H)   # pandas: �
       <table>
         <thead><tr><th>URL</th><th><span lang="th">เนื้อหา</span><span lang="en">Content</span></th><th><span lang="th">ปรับปรุง</span><span lang="en">Updated</span></th></tr></thead>
         <tbody>
-          <tr><td><code>/api-v1/bkk_subdistrict.json</code></td><td><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts</span></td><td>~6 <span lang="th">ชม.</span><span lang="en">h</span></td></tr>
-          <tr><td><code>/api-v1/stations_bkk.json</code></td><td><span lang="th">ดัชนีชุดสถานี กทม.: ค่าตรวจวัดรายชั่วโมง/รายวัน (2000–) และพยากรณ์ย้อนหลัง (2024–) — ไฟล์ข้อมูลอยู่ในช่อง <code>files</code></span><span lang="en">Bangkok station-set index: hourly/daily observations (2000–) and previous-run forecasts (2024–) — data file URLs are in <code>files</code></span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
-          <tr><td><code>/api-v1/sites_tmd.json</code></td><td><span lang="th">รายชื่อสถานีกรมอุตุนิยมวิทยา</span><span lang="en">TMD station list</span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/v2/sites</code></td><td><span lang="th">ทะเบียนจุดตรวจวัด (จังหวัด หน่วยงานเจ้าของข้อมูล พิกัด ช่วงที่มีข้อมูล) · กรองด้วย <code>site</code> <code>province</code> <code>name</code> <code>agency</code> <code>source</code> <code>network</code> · <code>format=csv</code></span><span lang="en">Site registry (province, data owner, coordinates, data span) · filter by <code>site</code> <code>province</code> <code>name</code> <code>agency</code> <code>source</code> <code>network</code> · <code>format=csv</code></span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/v2/obs</code></td><td><span lang="th">ค่าตรวจวัดรายชั่วโมง/รายวัน (2000–) เป็น CSV: ต้องมี <code>from</code> <code>to</code> (YYYY-MM-DD) <code>period=hourly|daily</code> และตัวกรองจุดอย่างน้อย 1 ตัว</span><span lang="en">Hourly/daily observations (2000–) as CSV: needs <code>from</code> <code>to</code> (YYYY-MM-DD), <code>period=hourly|daily</code> and at least one site filter</span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/v2/prevruns</code></td><td><span lang="th">พยากรณ์ย้อนหลัง (Previous Runs) ล่วงหน้า 1–7 วัน ณ สถานี กทม. (2024–): <code>site</code> <code>from</code> <code>to</code></span><span lang="en">Previous-run forecasts, 1–7 day lead, at Bangkok stations (2024–): <code>site</code> <code>from</code> <code>to</code></span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
+          <tr><td><code>/v2/points/bkk_subdistrict</code></td><td><span lang="th">พยากรณ์รายวันของทุกแบบจำลอง 7 วัน ณ 180 แขวง กรุงเทพฯ</span><span lang="en">Daily forecast of every model, 7 days, at 180 Bangkok sub-districts</span></td><td>~6 <span lang="th">ชม.</span><span lang="en">h</span></td></tr>
           <tr><td><code>/db-…/&lt;file&gt;.parquet</code></td><td><span lang="th">ฐานข้อมูล wxdb ทั้งหมด (ต้องใช้ token สิทธิ์ฐานข้อมูล) — อ่านด้วยแพ็กเกจ <code>wxdb</code></span><span lang="en">The full wxdb database (needs a database token) — read it with the <code>wxdb</code> package</span></td><td><span lang="th">รายวัน</span><span lang="en">daily</span></td></tr>
         </tbody>
       </table>
-      <p class="note"><span lang="th">รูปแบบของแต่ละเวอร์ชัน (v1) ไม่เปลี่ยนแบบไม่เข้ากัน — ถ้าต้องเปลี่ยนจะออกเวอร์ชันใหม่ · จำกัด 120 คำขอต่อนาทีต่อ token</span>
-        <span lang="en">A version's format (v1) never changes incompatibly — changes come as a new version · limit 120 requests per minute per token</span></p>
+      <p class="note"><span lang="th">รูปแบบของแต่ละเวอร์ชัน (v2) ไม่เปลี่ยนแบบไม่เข้ากัน — ถ้าต้องเปลี่ยนจะออกเวอร์ชันใหม่ · คำขอกว้างเกินไปได้ 400 · API v1 เลิกใช้แล้ว · จำกัด 120 คำขอต่อนาทีต่อ token</span>
+        <span lang="en">A version's format (v2) never changes incompatibly — changes come as a new version · over-wide requests get 400 · API v1 is retired · limit 120 requests per minute per token</span></p>
       <h3><span lang="th">ฐานข้อมูล wxdb (Python/DuckDB)</span><span lang="en">wxdb database (Python/DuckDB)</span></h3>
       <pre>pip install "git+https://github.com/Navavit/burana"
 export BURANA_TOKEN=...
