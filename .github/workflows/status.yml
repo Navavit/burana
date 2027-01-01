@@ -4,7 +4,10 @@
 name: สถานะข้อมูล
 
 on:
-  schedule:
+  workflow_run:                   # หลังดึงพยากรณ์ทุกรอบ (สั่งโดย cron-job.org ทุก 30 นาที, docs/SCHEDULER.md)
+    workflows: ["ดึงพยากรณ์อัตโนมัติ"]
+    types: [completed]
+  schedule:                       # สำรอง: ตารางของ GitHub มักข้ามรอบ
     - cron: "47 * * * *"
   workflow_dispatch:
 
