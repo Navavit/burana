@@ -1,0 +1,72 @@
+# เวลาอัปเดตล่าสุดของข้อมูลใน repository ข้อมูลแบบ private (vars.WXDB_REPO)
+# เขียนเฉพาะเวลา (ไม่มีค่าตรวจวัดหรือพยากรณ์) ลง status.json ที่ branch "status" ของ repository นี้
+# เพื่อให้ตรวจสถานะระบบได้โดยไม่ต้องมีสิทธิ์อ่าน repository ข้อมูล
+name: สถานะข้อมูล
+
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write                 # ให้ GITHUB_TOKEN push branch status
+
+concurrency:
+  group: status
+  cancel-in-progress: true
+
+env:
+  WXDB_REPO: ${{ vars.WXDB_REPO }}
+  DATA_REMOTE: https://x-access-token:${{ secrets.DATA_TOKEN }}@github.com/${{ vars.WXDB_REPO }}.git
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # ไม่ส่ง token ของ repo นี้ไปกับ DATA_REMOTE
+
+      - name: เตรียม branch data
+        run: scripts/data_worktree.sh
+
+      - name: ดึง manifest ฐานข้อมูล
+        env:
+          GH_TOKEN: ${{ secrets.DATA_TOKEN }}
+        run: gh release download db-catalog -p manifest.json -R "$WXDB_REPO" -D /tmp || echo "ไม่พบ manifest"
+
+      - name: สร้าง status.json
+        run: |
+          python3 - <<'PY'
+          import json, datetime as dt
+          def read(p, f=str.strip):
+              try:
+                  with open(p) as fh: return f(fh.read())
+              except Exception: return None
+          iso = lambda s: dt.datetime.fromtimestamp(int(s), dt.timezone.utc).isoformat(timespec="seconds") if s else None
+          m = read("/tmp/manifest.json", json.loads) or {}
+          tmax = {}
+          for x in m.get("files", []):
+              if x.get("tmax"): tmax[x["table"]] = max(tmax.get(x["table"], ""), str(x["tmax"]))
+          tmd = read("archive/obs/latest_tmd3h.json", json.loads) or []
+          out = {
+            "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "last_run": iso(read("archive/last_run.txt")),             # รอบล่าสุดของ collect.yml (UTC)
+            "tmd3h_time": max((r.get("time") or "" for r in tmd), default=None) or None,   # เวลาตามไฟล์ต้นทาง
+            "db_generated": m.get("generated"),
+            "db_last_etl_day": max(m.get("etl_days") or [""]) or None,
+            "db_tmax": dict(sorted(tmax.items())),                     # เวลาล่าสุดของแต่ละตาราง
+          }
+          json.dump(out, open("/tmp/status.json", "w"), ensure_ascii=False, indent=1)
+          print(json.dumps(out, ensure_ascii=False, indent=1))
+          PY
+
+      - name: push branch status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/s" && cd "$RUNNER_TEMP/s" && git init -q && git checkout -q -b status
+          cp /tmp/status.json .
+          git add status.json && git commit -qm "status $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" status
