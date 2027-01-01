@@ -84,6 +84,8 @@ def _prev_month(st, month):
     """Previous Runs ทุกสถานีของชุด 1 เดือน → DataFrame(site_id, time_utc, model, lead_day, t2m, rh2m)"""
     t0 = pd.Period(month).start_time
     t1 = min(pd.Period(month).end_time.normalize(), pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1))
+    if t1 < t0:                                         # วันที่ 1 ของเดือน (UTC): เดือนนี้ยังไม่มีวันที่ครบ
+        return pd.DataFrame(columns=["site_id", "time_utc", "model", "lead_day", *PREV_VARS.values()])
     hv = [f"{v}_previous_day{d}" for v in PREV_VARS for d in PREV_LEADS]
     for attempt in range(6):
         r = core.SESSION.get(core.PREVIOUS_RUNS_URL, params={
