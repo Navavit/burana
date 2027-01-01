@@ -36,13 +36,20 @@ import pyarrow.parquet as pq
 from . import catalog, etl, grid, gsod, history, metar, mlwp, points, prevruns, qc, reanalysis, schema, sensor, store, twhist
 
 
-def _load_dim(name, workdir):
-    try:
-        return pd.read_parquet(store.download(store.CATALOG_TAG, f"{name}.parquet", Path(workdir) / f"old_{name}.parquet"))
-    except requests.HTTPError as e:                     # ยังไม่มีตาราง (รอบแรก) = 404 เท่านั้น
-        if e.response is not None and e.response.status_code == 404:
-            return None
-        raise                                           # 502/429/ฯลฯ: หยุด ดีกว่าสร้างตารางใหม่ทับของเดิม (ข้อมูลหาย)
+def _load_dim(name, workdir, tries=6, wait=20):
+    """ตารางมิติเดิม หรือ None ถ้ายังไม่เคยมี — อ่านพลาดด้วยเหตุอื่นให้หยุด ห้ามคืน None (ผู้เรียกจะสร้างตารางใหม่ทับของเดิม)"""
+    fname = f"{name}.parquet"
+    for i in range(tries):
+        try:
+            return pd.read_parquet(store.download(store.CATALOG_TAG, fname, Path(workdir) / f"old_{name}.parquet"))
+        except requests.HTTPError as e:
+            code = e.response.status_code if e.response is not None else None
+            known = any(f["release"] == store.CATALOG_TAG and f["name"] == fname for f in store.load_manifest().get("files", []))
+            if code == 404 and not known:
+                return None                             # รอบแรก: ยังไม่มีตาราง
+            if i == tries - 1:
+                raise                                   # ไฟล์ควรมี (อยู่ใน manifest) แต่อ่านไม่ได้: หยุด
+            time.sleep(wait)                            # เพิ่งถูกแทนที่ (รายการไฟล์ของ GitHub ยังไม่อัปเดต) หรือ 502/429 ชั่วคราว
 
 
 def _merge_runs(old, new):
@@ -599,6 +606,7 @@ def cmd_sites(a):
             b = pd.read_parquet(store.download(store.CATALOG_TAG, a.backup, Path(d) / "backup.parquet"))
             b = b.drop(columns=["cell_id"], errors="ignore")
             parts += [b.drop(columns=["first_seen", "last_seen"], errors="ignore").assign(seen=b.get(c)) for c in ("first_seen", "last_seen")]
+        parts += [x.assign(seen=pd.NaT) for x in etl.static_sites("archive")]   # โทรมาตร เขต/แขวง กทม. จังหวัด จุดตรวจสอบ
         parts.append(history.site_rows(history.stations()).assign(seen=pd.NaT))
         parts.append(metar.site_rows(metar.stations()).assign(seen=pd.NaT))
         parts.append(twhist.site_rows(twhist.stations()).assign(seen=pd.NaT))

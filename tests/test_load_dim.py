@@ -17,16 +17,24 @@ def _raise(code):
     return f
 
 
+def _man(*names):
+    return lambda *a, **k: {"files": [{"release": m.store.CATALOG_TAG, "name": n} for n in names]}
+
+
 def test_load_dim():
-    with mock.patch.object(m.store, "download", _raise(404)):
-        assert m._load_dim("site", "/tmp") is None
-    for code in (401, 429, 502):
-        with mock.patch.object(m.store, "download", _raise(code)):
+    with mock.patch.object(m.store, "download", _raise(404)), mock.patch.object(m.store, "load_manifest", _man()):
+        assert m._load_dim("site", "/tmp", wait=0) is None                 # รอบแรกจริง ๆ
+    for code in (404, 401, 429, 502):                                      # มีใน manifest → ต้องหยุด ไม่ใช่ None
+        with mock.patch.object(m.store, "download", _raise(code)), mock.patch.object(m.store, "load_manifest", _man("site.parquet")):
             try:
-                m._load_dim("site", "/tmp")
+                m._load_dim("site", "/tmp", wait=0)
             except requests.HTTPError:
                 continue
             raise AssertionError(f"{code} ต้องหยุด ไม่ใช่คืน None")
+    calls = iter([_raise(404), lambda t, n, dest: "ok"])                   # 404 ชั่วคราวหลังแทนที่ไฟล์ → ลองใหม่แล้วได้
+    with mock.patch.object(m.store, "download", lambda *a: next(calls)(*a)), mock.patch.object(m.store, "load_manifest", _man("site.parquet")), \
+         mock.patch.object(m.pd, "read_parquet", lambda p: "table"):
+        assert m._load_dim("site", "/tmp", wait=0) == "table"
 
 
 if __name__ == "__main__":
