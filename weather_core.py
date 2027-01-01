@@ -742,3 +742,46 @@ def fetch_grid(variable="precipitation_sum", day=1, models=None, step=1.0,
     grid = grid.dropna(axis=1, how="all")
     grid["Median"] = grid[[n for n in names if n in grid]].median(axis=1)
     return grid
+
+
+# ---------------------------------------------------------------------------- GitHub Releases (ฝั่งเขียน)
+def gh(*args, check=True, capture=True):
+    """เรียก gh CLI · ลองซ้ำเมื่อ GitHub ล่มชั่วคราว"""
+    import subprocess
+    import time
+    for attempt in range(4):
+        r = subprocess.run(["gh", *args], capture_output=capture, text=True)
+        if r.returncode == 0 or not check:
+            return r
+        if attempt < 3 and any(s in (r.stderr or "") for s in ("500", "502", "503", "timeout", "EOF", "connection reset")):
+            time.sleep(10 * (attempt + 1))
+            continue
+        raise RuntimeError(f"gh {' '.join(args[:3])}: {r.stderr.strip()[:300]}")
+
+
+def release_upload(repo, tag, paths):
+    """ส่งไฟล์ขึ้น release โดยไม่มีช่วงที่ไฟล์หาย: ชื่อที่มีอยู่แล้วส่งเป็น <ชื่อ>.new ก่อน แล้วจึงลบของเดิมและเปลี่ยนชื่อ
+    (gh --clobber ลบของเดิมก่อนส่ง ถ้าส่งล้มไฟล์หาย) · ถ้าล้มกลางทาง ของเดิมหรือ .new ยังอยู่เสมอ และรอบถัดไปทำต่อได้"""
+    import json
+    import tempfile
+    assets = lambda: {a["name"]: a["id"] for a in json.loads(
+        gh("api", f"repos/{repo}/releases/tags/{tag}", "--jq", "[.assets[]|{name,id}]").stdout or "[]")}
+    paths = [Path(p) for p in paths]
+    have = assets()
+    with tempfile.TemporaryDirectory() as d:
+        up = []
+        for p in paths:
+            if p.name in have:                          # ลิงก์ชื่อ .new (ไม่คัดลอกไฟล์ใหญ่)
+                q = Path(d) / f"{p.name}.new"
+                q.symlink_to(p.resolve())
+                up.append(q)
+            else:
+                up.append(p)
+        for i in range(0, len(up), 20):
+            gh("release", "upload", tag, *map(str, up[i:i + 20]), "-R", repo, "--clobber")
+    repl = [p.name for p in paths if p.name in have]
+    if repl:
+        now = assets()
+        for name in repl:
+            gh("api", "-X", "DELETE", f"repos/{repo}/releases/assets/{have[name]}")
+            gh("api", "-X", "PATCH", f"repos/{repo}/releases/assets/{now[name + '.new']}", "-f", f"name={name}")

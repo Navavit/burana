@@ -72,14 +72,8 @@ def file_stats(path, table):
 
 # ---------------------------------------------------------------------------- GitHub Releases
 def gh(*args, check=True, capture=True):
-    for attempt in range(4):
-        r = subprocess.run(["gh", *args], capture_output=capture, text=True)
-        if r.returncode == 0 or not check:
-            return r
-        if attempt < 3 and any(s in (r.stderr or "") for s in ("502", "503", "timeout", "EOF", "connection reset")):
-            time.sleep(10 * (attempt + 1))
-            continue
-        raise RuntimeError(f"gh {' '.join(args[:3])}: {r.stderr.strip()[:300]}")
+    import weather_core   # ฝั่งเขียนรันจาก repository นี้เท่านั้น (ผู้อ่านที่ติดตั้ง wxdb ไม่เรียก)
+    return weather_core.gh(*args, check=check, capture=capture)
 
 
 def ensure_release(tag, title, notes):
@@ -95,9 +89,8 @@ def month_release(month):
 
 
 def upload(tag, paths):
-    paths = [str(p) for p in paths]
-    for i in range(0, len(paths), 20):
-        gh("release", "upload", tag, *paths[i:i + 20], "-R", REPO, "--clobber")
+    import weather_core
+    weather_core.release_upload(REPO, tag, paths)
 
 
 def list_assets(tag):

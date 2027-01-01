@@ -106,7 +106,7 @@ async function resolve(env, release, name) {
   let id = await assetId(env, release, name), url = id && await signedUrl(env, id);
   if (!url) {   // ไฟล์ถูกแทนที่ (เช่น manifest.json) → id ในแคชเก่า: ล้างแคชรายการไฟล์แล้วหาใหม่ 1 ครั้ง
     await caches.default.delete(new Request("https://cache.burana/assets/" + release));
-    id = await assetId(env, release, name);
+    id = await assetId(env, release, name) || await assetId(env, release, name + ".new");   // ช่วงสั้น ๆ ระหว่างลบของเดิมกับเปลี่ยนชื่อ .new
     if (!id) return {status: 404};
     url = await signedUrl(env, id);
   }

@@ -141,16 +141,15 @@ def publish_api(path, name):
     if not repo or not Path(path).exists():
         return
     import shutil
-    import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         f = Path(shutil.copy(path, Path(d) / f"points_{name}"))
-        for _ in range(4):   # --clobber ลบไฟล์เดิมก่อนส่ง: ถ้าส่งไม่สำเร็จ (เช่น HTTP 500) ไฟล์จะหาย → ลองซ้ำ
-            r = subprocess.run(["gh", "release", "upload", "api-v2", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
-            if r.returncode == 0:
-                break
-            time.sleep(15)
-    print(f"API v2 points_{name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}")
+        try:
+            core.release_upload(repo, "api-v2", [f])
+            print(f"API v2 points_{name}: ส่งขึ้น release แล้ว")
+        except RuntimeError as e:
+            print(f"⚠️ API v2 points_{name}: {e}")
+
 
 if __name__ == "__main__":
     import sys
