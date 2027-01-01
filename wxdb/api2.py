@@ -73,7 +73,7 @@ def sites_json(s, now):
     rows = s.astype(object).where(s.notna(), None).values.tolist()
     return {"api": "burana-sites", "version": 2, "generated": now.isoformat(timespec="minutes"),
             "columns": SITE_COLS, "rows": rows,
-            "note": "province = จังหวัดจากพิกัด (XX = นอกประเทศ) · source = source_id ของ BURANA · agency = หน่วยงานเจ้าของข้อมูล"}
+            "note": "province = จังหวัดจากพิกัด (XX = นอกประเทศ) · source = source_id ของ BURANA · agency = หน่วยงานเจ้าของข้อมูล · first_seen/last_seen = วันแรก/วันล่าสุดที่มีค่าตรวจวัด (UTC)"}
 
 
 # ------------------------------------------------------------------ ไฟล์รายปี + ดัชนีรายเดือน
@@ -177,11 +177,14 @@ def run(all_years=False, budget=1500, dry_run=False, years=None):
         out = Path(d) / "out"
         out.mkdir()
         site = connect(tables=["site"]).sql("SELECT * FROM site").df()
+        con = connect(tables=["observation"], cache_dir=Path(d) / "cache")   # ดาวน์โหลดครั้งเดียวแล้วอ่านในเครื่อง
+        span = con.sql("SELECT site_id, min(time) AS t0, max(time) AS t1 FROM observation GROUP BY 1").df()
+        site = site.merge(span, on="site_id", how="left")                    # ช่วงที่มีค่าตรวจวัดจริง (แทน first/last_seen ของ ETL)
+        site["first_seen"], site["last_seen"] = site.t0.fillna(site.first_seen), site.t1.fillna(site.last_seen)
         s = sites_table(site)
         (out / "sites.json").write_text(json.dumps(sites_json(s, now), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"sites: {len(s):,} จุด · มีจังหวัด {(s.province != 'XX').mean():.0%}")
         main = [out / "sites.json"]
-        con = connect(tables=["observation"], cache_dir=Path(d) / "cache")   # ดาวน์โหลดครั้งเดียวแล้วอ่านในเครื่อง
         prov = s[["site_id", "province"]]
         if not dry_run:
             store.ensure_release(TAG, "API v2", "ไฟล์ของ API v2 — อ่านผ่าน gateway ด้วย token (https://navavit.github.io/burana/api.html)")
