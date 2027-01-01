@@ -2,6 +2,7 @@
 //
 //   GET  /<release>/<file>        ส่งไฟล์จาก release (รองรับ Range ให้ DuckDB อ่านบางส่วนได้) — ต้องมี token
 //                                 ส่วนกลางของ path ถูกข้าม: /api-v1/points/x.json = /api-v1/x.json
+//   GET  /v2/...                  API v2 กรองได้: /v2/sites /v2/obs /v2/prevruns /v2/points/<name> — ต้องมี token
 //   POST /request                 รับคำขอใช้ API จากฟอร์มบนหน้าเว็บ (เก็บใน KV ไม่เปิดเผย) — ไม่ต้องมี token
 //
 // env  KV        KV namespace: tok:<sha256 ของ token> → {app, scopes:[คำนำหน้าชื่อ release], expires}
@@ -100,19 +101,25 @@ async function signedUrl(env, id) {
   });
 }
 
+// URL ที่เซ็นแล้วของไฟล์ใน release → {url} หรือ {status}
+async function resolve(env, release, name) {
+  let id = await assetId(env, release, name), url = id && await signedUrl(env, id);
+  if (!url) {   // ไฟล์ถูกแทนที่ (เช่น manifest.json) → id ในแคชเก่า: ล้างแคชรายการไฟล์แล้วหาใหม่ 1 ครั้ง
+    await caches.default.delete(new Request("https://cache.burana/assets/" + release));
+    id = await assetId(env, release, name);
+    if (!id) return {status: 404};
+    url = await signedUrl(env, id);
+  }
+  return url ? {url} : {status: 502};
+}
+
 async function file(req, env, release, name) {
   const a = await authorize(req, env, release);
   if (a.error) return json(a.status, {error: a.error});
   if (await limited(env, "app:" + a.app, env.RATE_DATA || env.RATE)) return json(429, {error: "เรียกถี่เกินไป"});
   console.log(JSON.stringify({app: a.app, release, name, range: req.headers.get("range")}));   // บันทึกการใช้งาน
-  let id = await assetId(env, release, name), url = id && await signedUrl(env, id);
-  if (!url) {   // ไฟล์ถูกแทนที่ (เช่น manifest.json) → id ในแคชเก่า: ล้างแคชรายการไฟล์แล้วหาใหม่ 1 ครั้ง
-    await caches.default.delete(new Request("https://cache.burana/assets/" + release));
-    id = await assetId(env, release, name);
-    if (!id) return json(404, {error: "ไม่พบ"});
-    url = await signedUrl(env, id);
-  }
-  if (!url) return json(502, {error: "อ่านที่เก็บข้อมูลไม่ได้"});
+  const {url, status} = await resolve(env, release, name);
+  if (!url) return json(status, {error: status === 404 ? "ไม่พบ" : "อ่านที่เก็บข้อมูลไม่ได้"});
   const h = {};
   for (const k of ["range", "if-none-match"]) if (req.headers.get(k)) h[k] = req.headers.get(k);
   const r = await fetch(url, {method: req.method, headers: h});          // ไม่ส่ง token ของเราไปยัง URL ที่เซ็นแล้ว
@@ -120,6 +127,141 @@ async function file(req, env, release, name) {
   out.headers.set("cache-control", "private, no-store");
   out.headers.delete("set-cookie");
   return out;
+}
+
+// ---------------------------------------------------------------- API v2 (/v2/...) — กรองได้
+// ไฟล์รายปีเรียงตาม (site_id, เวลา) + ดัชนีไบต์เริ่มของแต่ละเดือนต่อจุด (wxdb/api2.py) → อ่านเฉพาะช่วงไบต์ที่ขอ
+// ตัดเฉพาะเดือนหัว/ท้ายทีละบรรทัด (ส่วนกลางส่งต่อตรง ๆ) — CPU ของแบบฟรีมีจำกัด
+const V2 = "api-v2";
+const DATASETS = {hourly: "obs-hourly", daily: "obs-daily"};
+const MAX_SUB = 45;                                              // subrequest ต่อคำขอของแบบฟรีมี 50
+const mem = new Map();                                           // แคช JSON ที่ parse แล้วในหน่วยความจำของ isolate
+
+async function assetJSON(env, release, name, ttl = 300) {
+  const k = release + "/" + name, hit = mem.get(k);
+  if (hit && hit.t > Date.now()) return hit.v;
+  const {url} = await resolve(env, release, name);
+  const v = url ? await (await fetch(url)).json() : null;
+  mem.set(k, {v, t: Date.now() + ttl * 1000});
+  return v;
+}
+
+const lower = s => (s ?? "").toString().toLowerCase();
+const list = v => (v ? v.split(",").map(x => x.trim()).filter(Boolean) : null);
+
+export function filterSites(S, q) {
+  const C = Object.fromEntries(S.columns.map((c, i) => [c, i]));
+  const ids = list(q.get("site")), prov = list(q.get("province")), net = list(q.get("network")), src = list(q.get("source"));
+  const name = lower(q.get("name")), ag = lower(q.get("agency"));
+  return S.rows.filter(r => (!ids || ids.includes(r[C.site_id]))
+    && (!prov || prov.some(p => p === r[C.province] || p === r[C.province_th]))
+    && (!net || net.includes(r[C.network])) && (!src || src.includes(r[C.source]))
+    && (!name || lower(r[C.name]).includes(name) || lower(r[C.site_id]).includes(name))
+    && (!ag || lower(r[C.agency]).includes(ag)));
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+// แผนการอ่าน: [{release, name, start, end, a?, b?}] — a/b = ตัดบรรทัดตามวันที่ (เฉพาะเดือนหัว/ท้ายที่ไม่เต็มเดือน)
+export function plan(idx, release, name, site, from, to, y) {
+  const o = idx?.sites?.[site];
+  if (!o) return [];
+  const a = from > `${y}-01-01` ? from : `${y}-01-01`, b = to < `${y}-12-31` ? to : `${y}-12-31`;
+  if (a > b) return [];
+  const ma = +a.slice(5, 7), mb = +b.slice(5, 7);
+  const cutA = +a.slice(8) > 1, cutB = +b.slice(8) < lastDay(y, mb);
+  const seg = (m0, m1, cut) => (o[m1] > o[m0 - 1] ? [{release, name, start: o[m0 - 1], end: o[m1], ...(cut ? {a, b} : {})}] : []);
+  if (ma === mb) return seg(ma, mb, cutA || cutB);
+  return [...seg(ma, ma, cutA), ...(mb - ma > 1 ? seg(ma + 1, mb - 1, false) : []), ...seg(mb, mb, cutB)];
+}
+
+function streamSegments(env, segs) {
+  const enc = new TextEncoder();
+  return new ReadableStream({
+    async pull(ctl) {
+      const s = segs.shift();
+      if (!s) return ctl.close();
+      if (s.text) { ctl.enqueue(enc.encode(s.text)); return; }
+      const r = await fetch(s.url, {headers: {range: `bytes=${s.start}-${s.end - 1}`}});
+      if (!r || !r.ok) return ctl.error(new Error("อ่านที่เก็บข้อมูลไม่ได้"));
+      if (!s.a) { const rd = r.body.getReader(); for (;;) { const {done, value} = await rd.read(); if (done) break; ctl.enqueue(value); } return; }
+      const keep = (await r.text()).split("\n").filter(l => { const d = l.split(",", 2)[1]?.slice(0, 10); return d && d >= s.a && d <= s.b; });
+      if (keep.length) ctl.enqueue(enc.encode(keep.join("\n") + "\n"));
+    },
+  });
+}
+
+async function v2data(req, env, q, ds, partOf, sites) {
+  const from = q.get("from"), to = q.get("to");
+  if (!DATE.test(from || "") || !DATE.test(to || "") || from > to) return json(400, {error: "ต้องระบุ from และ to แบบ YYYY-MM-DD (from ≤ to)"});
+  const y0 = +from.slice(0, 4), y1 = +to.slice(0, 4);
+  if (!sites.length) return json(404, {error: "ไม่พบจุดตามเงื่อนไข"});
+  const groups = new Map();                                      // ไฟล์ (ปี × part) → จุด
+  for (let y = y0; y <= y1; y++) for (const s of sites) {
+    const name = `${ds}_${partOf(s)}_${y}.csv`, k = y + "/" + name;
+    if (!groups.has(k)) groups.set(k, {y, name, sites: []});
+    groups.get(k).sites.push(s);
+  }
+  const tooWide = () => json(400, {error: `คำขอกว้างเกินไป (${sites.length} จุด × ${y1 - y0 + 1} ปี) — ลดจำนวนจุดหรือช่วงเวลา`,
+    hint: "ดูรายชื่อจุดด้วย /v2/sites แล้วขอทีละจุด หรือใช้ฐานข้อมูล Parquet (wxdb) สำหรับข้อมูลจำนวนมาก"});
+  if (groups.size * 6 > MAX_SUB) return tooWide();              // ดัชนี + URL ของไฟล์ (รวมการอ่านแคช) ต่อไฟล์
+  const segs = [];
+  let columns = null;
+  for (const g of groups.values()) {
+    const release = `${V2}-${g.y}`, idx = await assetJSON(env, release, g.name.replace(".csv", ".idx.json"));
+    if (!idx) continue;
+    const mine = g.sites.flatMap(s => plan(idx, release, g.name, s, from, to, g.y));
+    if (!mine.length) continue;
+    const {url} = await resolve(env, release, g.name);
+    if (!url) return json(502, {error: "อ่านที่เก็บข้อมูลไม่ได้"});
+    columns ||= idx.columns;
+    segs.push(...mine.map(x => ({...x, url})));
+  }
+  if (groups.size * 6 + segs.length > MAX_SUB) return tooWide();
+  if (!columns) return json(404, {error: "ไม่มีข้อมูลในช่วงที่ขอ"});
+  segs.unshift({text: columns.join(",") + "\n"});
+  return new Response(streamSegments(env, segs), {headers: {"content-type": "text/csv; charset=utf-8", "cache-control": "private, no-store"}});
+}
+
+async function v2(req, env, path, q) {
+  const a = await authorize(req, env, V2);
+  if (a.error) return json(a.status, {error: a.error});
+  if (await limited(env, "app:" + a.app, env.RATE_DATA || env.RATE)) return json(429, {error: "เรียกถี่เกินไป"});
+  console.log(JSON.stringify({app: a.app, v2: path, q: q.toString()}));
+  if (path === "" || path === "/") return json(200, {api: "burana", version: 2, docs: "https://navavit.github.io/burana/api.html",
+    endpoints: ["/v2/sites", "/v2/obs", "/v2/prevruns", "/v2/points/<name>"]});
+  const pm = path.match(/^\/points\/([\w\-]+)$/);
+  if (pm) {
+    const {url, status} = await resolve(env, V2, `points_${pm[1]}.json`);
+    if (!url) return json(status, {error: status === 404 ? "ไม่พบ" : "อ่านที่เก็บข้อมูลไม่ได้"});
+    const r = await fetch(url);
+    return new Response(r.body, {status: r.status, headers: {...J, "cache-control": "private, no-store"}});
+  }
+  if (path === "/prevruns") {
+    const ids = list(q.get("site"));
+    if (!ids) return json(400, {error: "ต้องระบุ site (ดูจุดที่มีด้วย /v2/sites?network=tmd,metar)"});
+    return v2data(req, env, q, "prevruns", () => "all", ids);
+  }
+  const S = await assetJSON(env, V2, "sites.json");
+  if (!S) return json(502, {error: "อ่านทะเบียนจุดไม่ได้"});
+  if (path === "/sites") {
+    const rows = filterSites(S, q);
+    if (q.get("format") === "csv") {
+      const esc = v => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+      return new Response([S.columns, ...rows].map(r => r.map(esc).join(",")).join("\n") + "\n", {headers: {"content-type": "text/csv; charset=utf-8"}});
+    }
+    return json(200, {generated: S.generated, columns: S.columns, count: rows.length, rows, note: S.note});
+  }
+  if (path === "/obs") {
+    const ds = DATASETS[q.get("period") || "hourly"];
+    if (!ds) return json(400, {error: "period = hourly หรือ daily"});
+    if (!["site", "province", "name", "agency", "source", "network"].some(k => q.get(k))) return json(400, {error: "ระบุอย่างน้อยหนึ่งเงื่อนไข: site, province, name, agency, source, network"});
+    const C = Object.fromEntries(S.columns.map((c, i) => [c, i])), rows = filterSites(S, q);
+    const prov = Object.fromEntries(rows.map(r => [r[C.site_id], r[C.province] || "XX"]));
+    return v2data(req, env, q, ds, s => prov[s], rows.map(r => r[C.site_id]));
+  }
+  return json(404, {error: "ไม่พบ"});
 }
 
 export default {
@@ -132,6 +274,7 @@ export default {
     }
     if (req.method !== "GET" && req.method !== "HEAD") return json(405, {error: "ไม่รองรับ"});
     if (u.pathname === "/") return json(200, {api: "burana", docs: "https://navavit.github.io/burana/api.html"});
+    if (u.pathname === "/v2" || u.pathname.startsWith("/v2/")) return v2(req, env, u.pathname.slice(3), u.searchParams);
     const m = u.pathname.match(/^\/([\w.\-]+)\/(?:[\w.\-]+\/)*([\w.\-]+)$/);
     if (!m) return json(404, {error: "ไม่พบ"});
     return file(req, env, m[1], m[2]);

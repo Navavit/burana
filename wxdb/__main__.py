@@ -514,6 +514,16 @@ def cmd_api(a):
     api.run(all_years=a.all, budget=a.budget, dry_run=a.dry_run)
 
 
+def cmd_api2(a):
+    """API v2 (กรองตามจุด จังหวัด เจ้าของข้อมูล ช่วงเวลา ผ่าน gateway /v2/...) — ดู wxdb/api2.py"""
+    from . import api2
+    years = None
+    if a.years:
+        y0, _, y1 = a.years.partition("-")
+        years = list(range(int(y0), int(y1 or y0) + 1))
+    api2.run(all_years=a.all, budget=a.budget, dry_run=a.dry_run, years=years)
+
+
 def cmd_inventory(a):
     """สรุปค่าตรวจวัดในฐานข้อมูลรายแหล่ง × ตัวแปร (จำนวนจุด ช่วงเวลา จำนวนค่า ค่าที่ติดธง QC) → db-catalog/inventory.json ให้หน้าเว็บ"""
     from . import connect
@@ -670,6 +680,12 @@ def main(argv=None):
     ap_.add_argument("--budget", type=int, default=1500, help="โควตา Open-Meteo สูงสุดสำหรับ Previous Runs ในรอบนี้")
     ap_.add_argument("--dry-run", action="store_true")
     ap_.set_defaults(fn=cmd_api)
+    a2 = s.add_parser("api2")
+    a2.add_argument("--all", action="store_true", help="ทุกปีตั้งแต่ 2000 (ค่าเริ่มต้น: ปีปัจจุบัน และปีก่อนในเดือน ม.ค.)")
+    a2.add_argument("--years", default="", help="ช่วงปี เช่น 2020-2025")
+    a2.add_argument("--budget", type=int, default=1500, help="โควตา Open-Meteo สูงสุดสำหรับ Previous Runs ในรอบนี้")
+    a2.add_argument("--dry-run", action="store_true")
+    a2.set_defaults(fn=cmd_api2)
     iv = s.add_parser("inventory")
     iv.add_argument("--dry-run", action="store_true")
     iv.set_defaults(fn=cmd_inventory)

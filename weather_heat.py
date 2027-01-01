@@ -146,7 +146,10 @@ def publish_api(path, name):
     with tempfile.TemporaryDirectory() as d:
         f = Path(shutil.copy(path, Path(d) / name))
         r = subprocess.run(["gh", "release", "upload", "api-v1", str(f), "-R", repo, "--clobber"], capture_output=True, text=True)
-    print(f"API {name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}")
+        f2 = Path(shutil.copy(path, Path(d) / f"points_{name}"))                       # API v2: /v2/points/<ชื่อ>
+        r2 = subprocess.run(["gh", "release", "upload", "api-v2", str(f2), "-R", repo, "--clobber"], capture_output=True, text=True)
+    print(f"API {name}: {'ส่งขึ้น release แล้ว' if r.returncode == 0 else '⚠️ ' + r.stderr.strip()[:200]}"
+          f" · v2 {'ส่งแล้ว' if r2.returncode == 0 else '⚠️ ' + r2.stderr.strip()[:200]}")
 
 
 if __name__ == "__main__":

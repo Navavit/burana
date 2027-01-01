@@ -12,6 +12,13 @@
 """
 
 
+# ค่าเดียวต่อ (จุด, เวลา, ตัวแปร, ช่วงสะสม): หน่วยงานไทยต้นทาง > NOAA GHCNh > NOAA GSOD > อื่น ๆ — {src} = ตารางหรือ subquery
+BEST = """SELECT * EXCLUDE (_rk) FROM (
+  SELECT *, row_number() OVER (PARTITION BY site_id, time, var_id, period_h ORDER BY
+    CASE source_id WHEN 'tmd' THEN 0 WHEN 'thaiwater' THEN 1 WHEN 'air4thai' THEN 2 WHEN 'noaa_ghcnh' THEN 3 WHEN 'noaa_gsod' THEN 4 ELSE 5 END) AS _rk
+  FROM {src}) WHERE _rk = 1"""
+
+
 def connect(tables=None, months=None, cache_dir=None):
     """คืน duckdb connection ที่มี view ชื่อเดียวกับตาราง
 
@@ -52,8 +59,5 @@ def connect(tables=None, months=None, cache_dir=None):
     if "observation" in by_table:
         # สถานีเดียวกันอาจมีค่าจากหลายแหล่งในเวลาเดียวกัน (เช่น API ของกรมอุตุนิยมวิทยา และ NOAA GHCNh ซึ่งตรงกัน ~99%)
         # observation_best เลือกค่าเดียวต่อ (จุด, เวลา, ตัวแปร, ช่วงสะสม) ตามลำดับ: หน่วยงานไทยต้นทาง > NOAA GHCNh > NOAA GSOD > อื่น ๆ
-        con.sql("""CREATE VIEW observation_best AS SELECT * EXCLUDE (_rk) FROM (
-                     SELECT *, row_number() OVER (PARTITION BY site_id, time, var_id, period_h ORDER BY
-                       CASE source_id WHEN 'tmd' THEN 0 WHEN 'thaiwater' THEN 1 WHEN 'air4thai' THEN 2 WHEN 'noaa_ghcnh' THEN 3 WHEN 'noaa_gsod' THEN 4 ELSE 5 END) AS _rk
-                     FROM observation) WHERE _rk = 1""")
+        con.sql(f"CREATE VIEW observation_best AS {BEST.format(src='observation')}")
     return con
