@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write                 # ให้ GITHUB_TOKEN push branch status
+  actions: read                   # อ่านผลรอบของ database.yml (ตรวจรายวันข้อ 4)
 
 concurrency:
   group: status
@@ -39,6 +40,98 @@ jobs:
           GH_TOKEN: ${{ secrets.DATA_TOKEN }}
         run: gh release download db-catalog -p manifest.json -R "$WXDB_REPO" -D /tmp || echo "ไม่พบ manifest"
 
+      # ตรวจรายวัน 4 ข้อ (ครั้งแรกของแต่ละวันตาม UTC) · รอบอื่นใช้ผลเดิมจาก status.json
+      # ตรวจและรายงานเท่านั้น ไม่แก้ ลบ หรือสั่งรันซ้ำ · เขียนเฉพาะตัวเลขและสถานะ ไม่มีข้อความ log
+      - name: ตรวจรายวัน
+        env:
+          GH_TOKEN: ${{ secrets.DATA_TOKEN }}     # โควตาเดียวกับ gateway และ cron (ข้อ 3)
+          REPO_TOKEN: ${{ github.token }}
+          HEATSAFE_REPO: Navavit/Heat-Safe-BKK
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request, datetime as dt
+          now = dt.datetime.now(dt.timezone.utc)
+          try:
+              url = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/status/status.json"
+              prev = json.load(urllib.request.urlopen(url, timeout=20)).get("daily") or {}
+          except Exception:
+              prev = {}
+          if (prev.get("checked_at") or "")[:10] == now.date().isoformat():
+              print("ตรวจรายวันแล้ววันนี้ ใช้ผลเดิม")
+              json.dump(prev, open("/tmp/daily.json", "w"))
+              raise SystemExit
+          def gh(*args, token=None):   # ไม่พิมพ์ stderr ลง log สาธารณะ
+              env = dict(os.environ, GH_TOKEN=token) if token else None
+              r = subprocess.run(["gh", *args], capture_output=True, text=True, env=env)
+              if r.returncode: raise RuntimeError("gh")
+              return json.loads(r.stdout) if r.stdout.strip().startswith(("[", "{")) else r.stdout
+          t = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+          hours = lambda s: round((now - t(s)).total_seconds() / 3600, 2)
+          out = {"checked_at": now.isoformat(timespec="seconds")}
+
+          # 1. รอบพยากรณ์ HEAT-SAFE ใน 24 ชม. · เตือนถ้าไม่มีรอบ success นานเกิน 2 ชม.
+          try:
+              args = ["run", "list", "-R", os.environ["HEATSAFE_REPO"], "--workflow", "forecast.yml",
+                      "--limit", "30", "--json", "conclusion,createdAt"]
+              try: runs = gh(*args)
+              except RuntimeError: runs = gh(*args, token=os.environ["REPO_TOKEN"])
+              day = [r for r in runs if hours(r["createdAt"]) <= 24]
+              ok = [r["createdAt"] for r in runs if r["conclusion"] == "success"]
+              age = hours(max(ok)) if ok else None
+              out["heatsafe_forecast"] = {
+                  "runs_24h": len(day),
+                  "success_24h": sum(r["conclusion"] == "success" for r in day),
+                  "failure_24h": sum(r["conclusion"] == "failure" for r in day),
+                  "last_success": max(ok) if ok else None,
+                  "hours_since_success": age,
+                  "warn": age is None or age > 2}
+          except Exception:
+              out["heatsafe_forecast"] = {"error": True, "warn": True}
+
+          # 2. ไฟล์ .new ค้างใน release ของ repository ข้อมูล · เตือนถ้าอายุเกิน 1 ชม.
+          try:
+              ages = [hours(x) for x in gh("api", f"repos/{os.environ['WXDB_REPO']}/releases?per_page=100", "--paginate",
+                      "--jq", '.[].assets[] | select(.name|endswith(".new")) | .updated_at').split()]
+              old = [a for a in ages if a > 1]
+              out["release_new_files"] = {"count": len(ages), "stale_count": len(old),
+                  "oldest_hours": max(ages) if ages else None, "warn": bool(old)}
+          except Exception:
+              out["release_new_files"] = {"error": True, "warn": True}
+
+          # 3. โควตา GitHub API ของ token ข้อมูล (ใช้ร่วมกับ gateway และ cron) · เตือนถ้าเหลือน้อยกว่า 1,000
+          try:
+              c = gh("api", "rate_limit")["resources"]["core"]
+              out["api_quota"] = {"remaining": c["remaining"], "limit": c["limit"],
+                  "reset": dt.datetime.fromtimestamp(c["reset"], dt.timezone.utc).isoformat(timespec="seconds"),
+                  "warn": c["remaining"] < 1000}
+          except Exception:
+              out["api_quota"] = {"error": True, "warn": True}
+
+          # 4. รอบล่าสุดที่จบแล้วของ database.yml · ถ้าล้ม บอกเฉพาะชื่อ job และ step ที่ล้ม
+          try:
+              tok = os.environ["REPO_TOKEN"]
+              runs = gh("run", "list", "-R", os.environ["GITHUB_REPOSITORY"], "--workflow", "database.yml", "--limit", "5",
+                        "--json", "databaseId,status,conclusion,createdAt,event", token=tok)
+              done = [r for r in runs if r["status"] == "completed"]
+              d = {"latest_status": runs[0]["status"] if runs else None}
+              if done:
+                  r = done[0]
+                  d.update(conclusion=r["conclusion"], created_at=r["createdAt"], event=r["event"])
+                  if r["conclusion"] == "failure":
+                      jobs = gh("api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{r['databaseId']}/jobs", token=tok)["jobs"]
+                      bad = [j for j in jobs if j["conclusion"] == "failure"]
+                      d["failed_jobs"] = [j["name"] for j in bad]
+                      d["failed_steps"] = [s["name"] for j in bad for s in j.get("steps", []) if s["conclusion"] == "failure"]
+              d["warn"] = d.get("conclusion") not in ("success", None)
+              out["database_run"] = d
+          except Exception:
+              out["database_run"] = {"error": True, "warn": True}
+
+          out["warn"] = any(v.get("warn") for v in out.values() if isinstance(v, dict))
+          json.dump(out, open("/tmp/daily.json", "w"))
+          print(json.dumps(out, ensure_ascii=False, indent=1))
+          PY
+
       - name: สร้าง status.json
         run: |
           python3 - <<'PY'
@@ -60,6 +153,7 @@ jobs:
             "db_generated": m.get("generated"),
             "db_last_etl_day": max(m.get("etl_days") or [""]) or None,
             "db_tmax": dict(sorted(tmax.items())),                     # เวลาล่าสุดของแต่ละตาราง
+            "daily": read("/tmp/daily.json", json.loads),             # ผลตรวจรายวัน 4 ข้อ
           }
           json.dump(out, open("/tmp/status.json", "w"), ensure_ascii=False, indent=1)
           print(json.dumps(out, ensure_ascii=False, indent=1))
