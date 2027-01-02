@@ -783,5 +783,12 @@ def release_upload(repo, tag, paths):
     if repl:
         now = assets()
         for name in repl:
-            gh("api", "-X", "DELETE", f"repos/{repo}/releases/assets/{have[name]}")
-            gh("api", "-X", "PATCH", f"repos/{repo}/releases/assets/{now[name + '.new']}", "-f", f"name={name}")
+            for _ in range(3):   # งานอื่นอาจส่งชื่อเดียวกันขึ้นมาระหว่างนี้ → ลบตัวที่อยู่ตอนนั้นแล้วเปลี่ยนชื่อใหม่ (ไฟล์ของเราชนะ เหมือน --clobber)
+                if name in now:
+                    gh("api", "-X", "DELETE", f"repos/{repo}/releases/assets/{now[name]}", check=False)
+                if gh("api", "-X", "PATCH", f"repos/{repo}/releases/assets/{now[name + '.new']}", "-f", f"name={name}",
+                      check=False).returncode == 0:
+                    break
+                now = assets()
+            else:
+                raise RuntimeError(f"เปลี่ยนชื่อ {name}.new → {name} ไม่สำเร็จ (ไฟล์ .new ยังอยู่ รอบถัดไปจะแทนที่)")
